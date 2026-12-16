@@ -1,0 +1,93 @@
+import '@fontsource/inter/300.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+import './styles/main.css';
+import { createAnalyser } from './audio/analyser.ts';
+import { FileSource } from './audio/file-source.ts';
+import { BAR_COUNT, REPLAY_DELAY_MS } from './config.ts';
+import { ACCENT, mix, type Rgb } from './render/theme.ts';
+import { createWaveform } from './render/waveform.ts';
+import demoScript from './script/demo-script.json';
+import { Scheduler } from './script/scheduler.ts';
+import type { SentenceCue, Style, UiState } from './types.ts';
+import { startClock } from './ui/header.ts';
+import { createSubtitles } from './ui/subtitles.ts';
+
+const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+async function start() {
+  startClock(element('clock'));
+  const subtitles = createSubtitles(element('subtitles'));
+  const waveform = createWaveform(element<HTMLCanvasElement>('wave'));
+  const notice = element('notice');
+
+  const context = new AudioContext();
+  const source = await FileSource.load(context, '/audio/demo-voice.wav');
+  const analyser = createAnalyser(context, source.getAudioNode());
+
+  let state: UiState = 'LISTENING';
+  let style: Style = 'normal';
+  let color: Rgb = ACCENT.normal;
+  let level = 0.1;
+
+  const setState = (next: UiState) => {
+    state = next;
+    element('status').textContent = next;
+  };
+  const scheduler = new Scheduler(demoScript as SentenceCue[], (cue) => {
+    style = cue.style;
+    subtitles.add(cue);
+  });
+
+  const play = async () => {
+    subtitles.clear();
+    scheduler.reset();
+    await source.play();
+    setState('SPEAKING');
+  };
+  source.onEnded(() => {
+    setState('LISTENING');
+    style = 'normal';
+    subtitles.fadeOut();
+    setTimeout(() => void play(), REPLAY_DELAY_MS);
+  });
+
+  const frame = (now: number) => {
+    const audio = analyser.read();
+    const speaking = state === 'SPEAKING';
+    if (speaking) scheduler.tick(source.currentTime() * 1000);
+    const idle = 0.1 + 0.03 * Math.sin(now / 900);
+    level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.25;
+    color = mix(color, ACCENT[style], 0.06);
+    const bars = speaking
+      ? audio.bars
+      : Array.from({ length: BAR_COUNT }, (_, i) => 0.4 + 0.3 * Math.sin(i * 1.7 + now / 600));
+    waveform.draw(bars, level, color);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  // The kiosk allows autoplay; a normal browser needs one click first.
+  // resume() does not settle while autoplay is blocked, so give up after a moment.
+  await Promise.race([context.resume(), new Promise((done) => setTimeout(done, 300))]);
+  if (context.state === 'running') return play();
+  notice.textContent = 'Click to start audio';
+  notice.hidden = false;
+  document.body.style.cursor = 'pointer';
+  addEventListener(
+    'pointerdown',
+    () => {
+      notice.hidden = true;
+      document.body.style.cursor = '';
+      void play();
+    },
+    { once: true },
+  );
+}
+
+start().catch((error: unknown) => {
+  console.error(error);
+  const notice = element('notice');
+  notice.textContent = `Openstar error: ${error instanceof Error ? error.message : String(error)}`;
+  notice.hidden = false;
+});

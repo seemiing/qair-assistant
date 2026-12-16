@@ -1,0 +1,88 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: none;
+  font-family: 'Inter', system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% 45%, #0b1a33 0%, #050a16 55%, #02040a 100%);
+}
+#wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.brand {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-left: 0.5em;
+  color: #3f86ad;
+  font-size: 0.95vw;
+  letter-spacing: 0.5em;
+}
+#clock {
+  position: absolute;
+  top: 3.6%;
+  right: 3%;
+  color: #5fa6cc;
+  font-size: 1.05vw;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+#status {
+  position: absolute;
+  bottom: 3.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #2f6585;
+  font-size: 0.8vw;
+  letter-spacing: 0.3em;
+}
+#subtitles {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  transform: translateX(-50%);
+  width: 66%;
+  text-align: center;
+  line-height: 1.5;
+  font-size: 2vw;
+  overflow-wrap: anywhere;
+}
+.sentence {
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+.sentence.on {
+  opacity: 1;
+}
+.normal {
+  font-weight: 300;
+  color: #bcdcee;
+  text-shadow: 0 0 14px rgba(0, 200, 255, 0.3);
+}
+.emph {
+  font-weight: 600;
+  color: #fff;
+  font-size: 1.12em;
+  text-shadow: 0 0 20px rgba(0, 200, 255, 0.6);
+}
+.alert {
+  font-weight: 600;
+  color: #ffbe5c;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 18px rgba(255, 170, 40, 0.5);
+}
+#notice {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffbe5c;
+  font-size: 1vw;
+  cursor: pointer;
+}

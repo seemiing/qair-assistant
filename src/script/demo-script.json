@@ -1,0 +1,51 @@
+[
+  {
+    "id": "s1",
+    "style": "normal",
+    "startMs": 400,
+    "durationMs": 1374,
+    "text": "Good evening, Starlight."
+  },
+  {
+    "id": "s2",
+    "style": "normal",
+    "startMs": 2224,
+    "durationMs": 1832,
+    "text": "I checked the server while you were away."
+  },
+  {
+    "id": "s3",
+    "style": "emph",
+    "startMs": 4506,
+    "durationMs": 2116,
+    "text": "All three backups finished without a problem."
+  },
+  {
+    "id": "s4",
+    "style": "normal",
+    "startMs": 7072,
+    "durationMs": 2069,
+    "text": "Disk usage is at 41 percent."
+  },
+  {
+    "id": "s5",
+    "style": "alert",
+    "startMs": 9591,
+    "durationMs": 3070,
+    "text": "One thing though: the certificate expires in two days."
+  },
+  {
+    "id": "s6",
+    "style": "emph",
+    "startMs": 13111,
+    "durationMs": 1251,
+    "text": "I would renew it tonight."
+  },
+  {
+    "id": "s7",
+    "style": "normal",
+    "startMs": 14813,
+    "durationMs": 2099,
+    "text": "Shall I try again, or let it sleep?"
+  }
+]
