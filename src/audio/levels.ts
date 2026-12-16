@@ -13,7 +13,7 @@ export class Normalizer {
   private peak = FLOOR;
 
   next(value: number): number {
-    this.peak = Math.max(value, this.peak * 0.995, FLOOR);
+    this.peak = Math.max(value, this.peak * 0.99, FLOOR);
     return value < FLOOR / 4 ? 0 : Math.min(1, value / this.peak);
   }
 }

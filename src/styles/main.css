@@ -8,11 +8,11 @@ body {
   font-family: 'Inter', system-ui, sans-serif;
   background: radial-gradient(ellipse at 50% 45%, #0b1a33 0%, #050a16 55%, #02040a 100%);
 }
-#wave {
+#wave,
+#glow {
   position: absolute;
-  inset: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
 }
 .brand {
   position: absolute;

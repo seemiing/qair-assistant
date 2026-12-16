@@ -4,7 +4,7 @@ import '@fontsource/inter/600.css';
 import './styles/main.css';
 import { createAnalyser } from './audio/analyser.ts';
 import { FileSource } from './audio/file-source.ts';
-import { BAR_COUNT, REPLAY_DELAY_MS } from './config.ts';
+import { BAR_COUNT, MAX_FPS, REPLAY_DELAY_MS } from './config.ts';
 import { ACCENT, mix, type Rgb } from './render/theme.ts';
 import { createWaveform } from './render/waveform.ts';
 import demoScript from './script/demo-script.json';
@@ -52,18 +52,22 @@ async function start() {
     setTimeout(() => void play(), REPLAY_DELAY_MS);
   });
 
+  let drawnAt = 0;
   const frame = (now: number) => {
+    requestAnimationFrame(frame);
+    // A few ms of slack, so a 60 Hz screen draws every second frame.
+    if (now - drawnAt < 1000 / MAX_FPS - 4) return;
+    drawnAt = now;
     const audio = analyser.read();
     const speaking = state === 'SPEAKING';
     if (speaking) scheduler.tick(source.currentTime() * 1000);
     const idle = 0.1 + 0.03 * Math.sin(now / 900);
-    level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.25;
-    color = mix(color, ACCENT[style], 0.06);
+    level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.44;
+    color = mix(color, ACCENT[style], 0.12);
     const bars = speaking
       ? audio.bars
       : Array.from({ length: BAR_COUNT }, (_, i) => 0.4 + 0.3 * Math.sin(i * 1.7 + now / 600));
     waveform.draw(bars, level, color);
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
