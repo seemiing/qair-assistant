@@ -1,0 +1,16 @@
+[Unit]
+Description=Openstar UI static server (127.0.0.1:8791)
+
+[Service]
+User=openstar
+Environment=OPENSTAR_PORT=8791
+ExecStart=/usr/bin/node /opt/openstar/server/static-server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
