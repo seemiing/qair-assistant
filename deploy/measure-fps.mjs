@@ -1,4 +1,6 @@
 // Counts animation frames of the kiosk page for 60 s through the local debug port.
+import { writeFileSync } from 'node:fs';
+
 const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
 const page = pages.find((p) => p.type === 'page' && p.url.includes(':8791'));
 if (!page) throw new Error('kiosk page not found');
@@ -21,4 +23,9 @@ const expression = `new Promise((done) => {
 ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
 const reply = await new Promise((ok) => { ws.onmessage = (e) => ok(JSON.parse(e.data)); });
 console.log(reply.result?.result?.value ?? reply);
+// Screenshot of the page as Chrome renders it, taken after the timing so it does not skew it.
+ws.send(JSON.stringify({ id: 2, method: 'Page.captureScreenshot', params: { format: 'png' } }));
+const shot = await new Promise((ok) => { ws.onmessage = (e) => ok(JSON.parse(e.data)); });
+writeFileSync('/tmp/openstar-kiosk.png', Buffer.from(shot.result.data, 'base64'), { mode: 0o644 });
+console.log('screenshot: /tmp/openstar-kiosk.png');
 ws.close();
