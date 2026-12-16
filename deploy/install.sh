@@ -4,6 +4,8 @@
 #   sudo install.sh --apply    back up, install and start (not at boot yet)
 #   sudo install.sh --boot     also start at boot, after you have checked the TV
 set -euo pipefail
+# uutils sort and comm disagree on locale order; force byte order.
+export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$here")
 mode=${1:-preview}
