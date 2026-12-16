@@ -14,7 +14,7 @@
 set -euo pipefail
 export LC_ALL=C
 
-REPO=${OPENSTAR_REPO:-__OWNER__/openstar}
+REPO=${OPENSTAR_REPO:-__OWNER__/qair-assistant}
 REF=${OPENSTAR_REF:-main}
 PORT=${OPENSTAR_PORT:-8791}
 DEST=${OPENSTAR_DEST:-/opt/openstar}

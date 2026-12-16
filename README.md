@@ -8,13 +8,13 @@ Giai đoạn hiện tại (M1) phát một đoạn giọng cố định.
 Xem trước, không thay đổi gì:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/__OWNER__/openstar/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/__OWNER__/qair-assistant/main/install.sh | bash
 ```
 
 Cài thật:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/__OWNER__/openstar/main/install.sh | sudo bash -s -- --apply
+curl -fsSL https://raw.githubusercontent.com/__OWNER__/qair-assistant/main/install.sh | sudo bash -s -- --apply
 ```
 
 Cần systemd và một trong `apt`, `dnf`, `pacman`, `zypper`.
