@@ -2,8 +2,6 @@
 Description=Openstar kiosk on tty7 (cage + Chrome)
 After=systemd-user-sessions.service openstar-ui.service
 Wants=openstar-ui.service
-# Starting AirPlay stops the kiosk, and the other way round (one screen, one HDMI output).
-Conflicts=uxplay.service
 ConditionPathExists=/dev/tty7
 StartLimitIntervalSec=300
 StartLimitBurst=5
@@ -21,9 +19,10 @@ StandardError=journal
 UtmpIdentifier=tty7
 UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland
-ExecStartPre=+/usr/bin/chvt 7
+EnvironmentFile=-/etc/openstar.conf
+ExecStartPre=+/usr/bin/env chvt 7
 ExecStart=/opt/openstar/kiosk-start.sh
-ExecStopPost=+/usr/bin/chvt 1
+ExecStopPost=+/usr/bin/env chvt 1
 Restart=always
 RestartSec=5
 
