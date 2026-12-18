@@ -4,3 +4,4 @@ node_modules/
 .env.*
 .tools/
 brain/spike/
+data/
