@@ -1,18 +1,20 @@
 // Openstar brain: long-lived process that hosts OpenClaw lite and answers chat requests.
 // Run with Node >= 24 (see ../.tools). HTTP API on 127.0.0.1 only.
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { splitSentences, styleOf, synthesize } from './speech.mjs';
 
 const home = os.homedir();
-const root = process.env.OPENSTAR_HOME ?? path.join(home, ".openstar");
-process.env.OPENCLAW_STATE_DIR ??= path.join(root, "state");
-process.env.OPENCLAW_CONFIG_PATH ??= path.join(root, "openclaw.json");
-const lite = process.env.OPENSTAR_OPENCLAW_DIR ?? path.join(home, "projects/openclaw");
+const root = process.env.OPENSTAR_HOME ?? path.join(home, '.openstar');
+process.env.OPENCLAW_STATE_DIR ??= path.join(root, 'state');
+process.env.OPENCLAW_CONFIG_PATH ??= path.join(root, 'openclaw.json');
+const lite = process.env.OPENSTAR_OPENCLAW_DIR ?? path.join(home, 'projects/openclaw');
 const port = Number(process.env.OPENSTAR_BRAIN_PORT ?? 8792);
-const SESSION = "openstar-main";
+const SESSION = 'openstar-main';
 const STYLE =
-  "You are Openstar, a voice assistant shown on a TV. Reply in short, plain spoken English sentences. No markdown, no lists, no emoji.";
+  'You are Openstar, a voice assistant shown on a TV. Reply in short, plain spoken English sentences. No markdown, no lists, no emoji.';
 
 const { agentCommandFromIngress } = await import(`${lite}/dist/plugin-sdk/agent-runtime.js`);
 
@@ -22,57 +24,126 @@ function ask(message) {
     const t0 = Date.now();
     const r = await agentCommandFromIngress({
       message,
-      agentId: "main",
+      agentId: 'main',
       sessionId: SESSION,
       allowModelOverride: false,
       senderIsOwner: true,
       deliver: false,
       extraSystemPrompt: STYLE,
     });
-    const text = (r?.payloads ?? []).map((p) => p.text).filter(Boolean).join("\n").trim();
+    const text = (r?.payloads ?? [])
+      .map((p) => p.text)
+      .filter(Boolean)
+      .join('\n')
+      .trim();
     return { text, ms: Date.now() - t0 };
   });
   queue = run.catch(() => {});
   return run;
 }
 
+// --- Kiosk side: server-sent events carry sentences, audio is fetched by URL. ---
+const clients = new Set();
+const audio = new Map(); // id -> { mp3, timer }
+const ORIGINS = new Set([
+  'http://127.0.0.1:8791',
+  'http://127.0.0.1:8790',
+  'http://localhost:8791',
+  'http://localhost:8790',
+]);
+function emit(event, data) {
+  const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const c of clients) c.write(msg);
+}
+function speak(text) {
+  const replyId = randomUUID();
+  const sentences = splitSentences(text);
+  // Start every synthesis at once, announce them in order.
+  const jobs = sentences.map((s) =>
+    synthesize(s).catch((e) => (console.error('tts failed:', e?.message ?? e), null)),
+  );
+  (async () => {
+    for (const [i, s] of sentences.entries()) {
+      const mp3 = await jobs[i];
+      if (!mp3) continue;
+      const id = `${replyId}-${i}`;
+      audio.set(id, { mp3, timer: setTimeout(() => audio.delete(id), 10 * 60_000) });
+      emit('sentence', {
+        replyId,
+        index: i,
+        last: i === sentences.length - 1,
+        text: s,
+        style: styleOf(s),
+        audio: `/audio/${id}.mp3`,
+      });
+    }
+  })();
+}
+
 let ready = false;
 const server = http.createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  if (origin && ORIGINS.has(origin)) res.setHeader('access-control-allow-origin', origin);
+  if (req.method === 'GET' && req.url === '/events') {
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive',
+    });
+    res.write(': connected\n\n');
+    clients.add(res);
+    const ping = setInterval(() => res.write(': ping\n\n'), 15000);
+    req.on('close', () => (clearInterval(ping), clients.delete(res)));
+    return;
+  }
+  const audioMatch = req.method === 'GET' && /^\/audio\/([\w-]+)\.mp3$/.exec(req.url ?? '');
+  if (audioMatch) {
+    const hit = audio.get(audioMatch[1]);
+    if (!hit) return void res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': hit.mp3.length });
+    return void res.end(hit.mp3);
+  }
   const send = (code, body) => {
-    res.writeHead(code, { "content-type": "application/json" });
+    res.writeHead(code, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };
-  if (req.method === "GET" && req.url === "/healthz") return send(ready ? 200 : 503, { ready });
-  if (req.method === "POST" && req.url === "/chat") {
-    let raw = "";
+  if (req.method === 'GET' && req.url === '/healthz') return send(ready ? 200 : 503, { ready });
+  if (req.method === 'POST' && req.url === '/chat') {
+    let raw = '';
     for await (const c of req) {
       raw += c;
-      if (raw.length > 20000) return send(413, { error: "too large" });
+      if (raw.length > 20000) return send(413, { error: 'too large' });
     }
     let message;
+    let body;
     try {
-      message = String(JSON.parse(raw).message ?? "").trim();
+      body = JSON.parse(raw);
+      message = String(body.message ?? '').trim();
     } catch {
-      return send(400, { error: "bad json" });
+      return send(400, { error: 'bad json' });
     }
-    if (!message) return send(400, { error: "empty message" });
+    if (!message) return send(400, { error: 'empty message' });
     try {
-      return send(200, await ask(message));
+      const answer = await ask(message);
+      if (answer.text && !body.silent) speak(answer.text);
+      return send(200, answer);
     } catch (e) {
       return send(500, { error: String(e?.message ?? e) });
     }
   }
-  send(404, { error: "not found" });
+  send(404, { error: 'not found' });
 });
-server.listen(port, "127.0.0.1", () => console.log(`brain listening on 127.0.0.1:${port}, warming up...`));
+server.listen(port, '127.0.0.1', () =>
+  console.log(`brain listening on 127.0.0.1:${port}, warming up...`),
+);
 
 // Warm-up turn so the first real question is not slow.
 const w0 = Date.now();
-ask("Say ready.")
+ask('Say ready.')
   .then(() => {
     ready = true;
     console.log(`brain ready (warm-up ${((Date.now() - w0) / 1000).toFixed(1)}s)`);
   })
-  .catch((e) => console.error("warm-up failed:", e?.message ?? e));
+  .catch((e) => console.error('warm-up failed:', e?.message ?? e));
 
-for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => server.close(() => process.exit(0)));
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));

@@ -4,6 +4,7 @@ import '@fontsource/inter/600.css';
 import './styles/main.css';
 import { createAnalyser } from './audio/analyser.ts';
 import { FileSource } from './audio/file-source.ts';
+import { LiveVoice } from './audio/live-voice.ts';
 import { BAR_COUNT, MAX_FPS, REPLAY_DELAY_MS } from './config.ts';
 import { ACCENT, mix, type Rgb } from './render/theme.ts';
 import { createWaveform } from './render/waveform.ts';
@@ -22,6 +23,8 @@ async function start() {
   const notice = element('notice');
 
   const context = new AudioContext();
+  if (!new URLSearchParams(location.search).has('demo'))
+    return startLive(context, subtitles, waveform);
   const source = await FileSource.load(context, '/audio/demo-voice.wav');
   const analyser = createAnalyser(context, source.getAudioNode());
 
@@ -84,6 +87,69 @@ async function start() {
       notice.hidden = true;
       document.body.style.cursor = '';
       void play();
+    },
+    { once: true },
+  );
+}
+
+/** Live mode: the brain pushes sentences, we speak and show them. `?demo` keeps the M1 clip. */
+async function startLive(
+  context: AudioContext,
+  subtitles: ReturnType<typeof createSubtitles>,
+  waveform: ReturnType<typeof createWaveform>,
+) {
+  const voice = new LiveVoice(context);
+  const analyser = createAnalyser(context, voice.getAudioNode());
+  let state: UiState = 'LISTENING';
+  let style: Style = 'normal';
+  let color: Rgb = ACCENT.normal;
+  let level = 0.1;
+  let lastSpoke = 0;
+
+  let drawnAt = 0;
+  const frame = (now: number) => {
+    requestAnimationFrame(frame);
+    if (now - drawnAt < 1000 / MAX_FPS - 4) return;
+    drawnAt = now;
+    for (const cue of voice.due()) {
+      if (state === 'LISTENING') subtitles.clear();
+      style = cue.style;
+      subtitles.add(cue);
+    }
+    const speaking = voice.speaking();
+    if (speaking) lastSpoke = now;
+    const next: UiState = speaking ? 'SPEAKING' : 'LISTENING';
+    if (next !== state) {
+      state = next;
+      element('status').textContent = next;
+    }
+    if (!speaking && lastSpoke && now - lastSpoke > REPLAY_DELAY_MS) {
+      lastSpoke = 0;
+      style = 'normal';
+      subtitles.fadeOut();
+    }
+    const audio = analyser.read();
+    const idle = 0.1 + 0.03 * Math.sin(now / 900);
+    level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.44;
+    color = mix(color, ACCENT[style], 0.12);
+    const bars = speaking
+      ? audio.bars
+      : Array.from({ length: BAR_COUNT }, (_, i) => 0.4 + 0.3 * Math.sin(i * 1.7 + now / 600));
+    waveform.draw(bars, level, color);
+  };
+  requestAnimationFrame(frame);
+  voice.connect();
+
+  await Promise.race([context.resume(), new Promise((done) => setTimeout(done, 300))]);
+  if (context.state === 'running') return;
+  const notice = element('notice');
+  notice.textContent = 'Click to enable sound';
+  notice.hidden = false;
+  addEventListener(
+    'pointerdown',
+    () => {
+      notice.hidden = true;
+      void context.resume();
     },
     { once: true },
   );

@@ -6,3 +6,7 @@ export const SMOOTHING = 0.4;
 export const MAX_FPS = 30;
 /** Pause before the demo clip plays again. */
 export const REPLAY_DELAY_MS = 6000;
+/** The local brain process (OpenClaw lite + Edge TTS). */
+export const BRAIN_URL = 'http://127.0.0.1:8792';
+/** Silence between two spoken sentences. */
+export const SENTENCE_GAP_S = 0.25;
