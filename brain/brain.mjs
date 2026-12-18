@@ -43,6 +43,7 @@ function ask(message, extra = '') {
       allowModelOverride: false,
       senderIsOwner: true,
       deliver: false,
+      thinking: process.env.OPENSTAR_THINKING || 'off',
       extraSystemPrompt: extra ? `${STYLE}\n\n${extra}` : STYLE,
     });
     const text = (r?.payloads ?? [])

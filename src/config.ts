@@ -9,4 +9,4 @@ export const REPLAY_DELAY_MS = 6000;
 /** The local brain process (OpenClaw lite + Edge TTS). */
 export const BRAIN_URL = 'http://127.0.0.1:8792';
 /** Silence between two spoken sentences. */
-export const SENTENCE_GAP_S = 0.25;
+export const SENTENCE_GAP_S = 0.15;
