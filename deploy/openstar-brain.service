@@ -1,0 +1,24 @@
+[Unit]
+Description=Openstar brain (OpenClaw lite + Edge TTS, 127.0.0.1:8792)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=openstar
+Environment=HOME=/var/lib/openstar
+Environment=OPENSTAR_HOME=/var/lib/openstar
+Environment=OPENSTAR_OPENCLAW_DIR=/opt/openstar/openclaw-lite
+Environment=OPENSTAR_PORT=8791
+EnvironmentFile=-/etc/openstar.conf
+ExecStart=/opt/openstar/node/bin/node /opt/openstar/brain/brain.mjs
+Restart=on-failure
+RestartSec=5
+MemoryMax=3G
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/openstar
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

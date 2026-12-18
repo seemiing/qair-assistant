@@ -4,6 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
 import { splitSentences, styleOf, synthesize } from './speech.mjs';
 
 const home = os.homedir();
@@ -12,6 +13,7 @@ process.env.OPENCLAW_STATE_DIR ??= path.join(root, 'state');
 process.env.OPENCLAW_CONFIG_PATH ??= path.join(root, 'openclaw.json');
 const lite = process.env.OPENSTAR_OPENCLAW_DIR ?? path.join(home, 'projects/openclaw');
 const port = Number(process.env.OPENSTAR_BRAIN_PORT ?? 8792);
+const workspace = path.join(root, 'workspace');
 const SESSION = 'openstar-main';
 const STYLE =
   'You are Openstar, a voice assistant shown on a TV. Reply in short, plain spoken English sentences. No markdown, no lists, no emoji.';
@@ -51,6 +53,11 @@ const ORIGINS = new Set([
   'http://localhost:8791',
   'http://localhost:8790',
 ]);
+// The installer may serve the kiosk page on another port (OPENSTAR_PORT).
+if (process.env.OPENSTAR_PORT) {
+  ORIGINS.add(`http://127.0.0.1:${process.env.OPENSTAR_PORT}`);
+  ORIGINS.add(`http://localhost:${process.env.OPENSTAR_PORT}`);
+}
 function emit(event, data) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const c of clients) c.write(msg);
@@ -137,10 +144,21 @@ server.listen(port, '127.0.0.1', () =>
   console.log(`brain listening on 127.0.0.1:${port}, warming up...`),
 );
 
+// The agent would ask a new owner to name it; this assistant already has a name.
+const identity = path.join(workspace, 'IDENTITY.md');
+fs.mkdirSync(workspace, { recursive: true });
+if (!fs.existsSync(identity)) {
+  fs.writeFileSync(
+    identity,
+    '# IDENTITY.md\n- Name: Openstar\n- Role: voice assistant on a home TV kiosk\n- Style: short, warm, plain spoken English; no markdown, no emoji\n',
+  );
+}
+
 // Warm-up turn so the first real question is not slow.
 const w0 = Date.now();
 ask('Say ready.')
   .then(() => {
+    fs.rmSync(path.join(workspace, 'BOOTSTRAP.md'), { force: true });
     ready = true;
     console.log(`brain ready (warm-up ${((Date.now() - w0) / 1000).toFixed(1)}s)`);
   })
