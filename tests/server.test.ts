@@ -24,3 +24,17 @@ test('serves the page and health check, refuses paths outside the folder', async
   expect(await (await fetch(`${base}/`)).text()).toBe('<p>hi</p>');
   expect((await fetch(`${base}/..%2f..%2fetc%2fpasswd`)).status).toBe(404);
 });
+
+test('forwards only /events and /audio to the brain port', async () => {
+  const { createServer } = await import('node:http');
+  const brain = createServer((req, res) => res.end(`brain:${req.url}`));
+  await new Promise<void>((done) => brain.listen(0, '127.0.0.1', done));
+  const proxied = createStaticServer(dir, { brainPort: (brain.address() as AddressInfo).port });
+  await new Promise<void>((done) => proxied.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(proxied.address() as AddressInfo).port}`;
+  expect(await (await fetch(`${url}/events`)).text()).toBe('brain:/events');
+  expect(await (await fetch(`${url}/audio/ab-1.mp3`)).text()).toBe('brain:/audio/ab-1.mp3');
+  expect((await fetch(`${url}/chat`, { method: 'POST' })).status).toBe(404);
+  proxied.close();
+  brain.close();
+});
