@@ -4,8 +4,11 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { splitSentences, styleOf, synthesize } from './speech.mjs';
+import { openDb, createRag, GUEST } from '../server/rag/access.mjs';
+import { buildContext } from './rag-context.mjs';
 
 const home = os.homedir();
 const root = process.env.OPENSTAR_HOME ?? path.join(home, '.openstar');
@@ -20,8 +23,17 @@ const STYLE =
 
 const { agentCommandFromIngress } = await import(`${lite}/dist/plugin-sdk/agent-runtime.js`);
 
+// Knowledge base (RAG). The kiosk is always a visitor (role 0): the principal comes from this
+// connection, never from the request body or the model. Student/admin access needs a login
+// that does not exist yet, so it is not wired here.
+const ragDb =
+  process.env.OPENSTAR_RAG_DB ??
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'rag.db');
+const rag = fs.existsSync(ragDb) ? createRag(openDb(ragDb)) : null;
+if (!rag) console.log(`no RAG database at ${ragDb}; answering without the knowledge base`);
+
 let queue = Promise.resolve();
-function ask(message) {
+function ask(message, extra = '') {
   const run = queue.then(async () => {
     const t0 = Date.now();
     const r = await agentCommandFromIngress({
@@ -31,7 +43,7 @@ function ask(message) {
       allowModelOverride: false,
       senderIsOwner: true,
       deliver: false,
-      extraSystemPrompt: STYLE,
+      extraSystemPrompt: extra ? `${STYLE}\n\n${extra}` : STYLE,
     });
     const text = (r?.payloads ?? [])
       .map((p) => p.text)
@@ -131,7 +143,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (!message) return send(400, { error: 'empty message' });
     try {
-      const answer = await ask(message);
+      const answer = await ask(message, rag ? buildContext(rag, GUEST, message) : '');
       if (answer.text && !body.silent) speak(answer.text);
       return send(200, answer);
     } catch (e) {

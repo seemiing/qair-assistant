@@ -1,3 +1,4 @@
+// @ts-nocheck - plain JS module, not yet typed with JSDoc (see PROGRESS.md)
 // Nạp DỮ LIỆU GIẢ cho RAG. Mọi bản ghi is_dummy = 1 và có chữ "[DỮ LIỆU GIẢ]".
 // Dùng: node server/rag/seed.mjs [--reset]   (--reset chỉ xoá các bản ghi is_dummy = 1 rồi nạp lại)
 import { openDb, createRag, DEFAULT_DB } from './access.mjs';

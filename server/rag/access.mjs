@@ -1,3 +1,4 @@
+// @ts-nocheck - plain JS module, not yet typed with JSDoc (see PROGRESS.md)
 // Lớp truy cập RAG duy nhất. Mọi tra cứu/ghi đều đi qua đây và kiểm tra quyền trước.
 // Principal: { role: 0 | 1 | 3, userId?: string }.
 // Khách (0) không có tài khoản. Danh tính phải lấy từ phiên đăng nhập, KHÔNG lấy từ lời AI khai.

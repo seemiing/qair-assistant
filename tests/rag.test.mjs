@@ -1,3 +1,4 @@
+// @ts-nocheck - plain JS module, not yet typed with JSDoc (see PROGRESS.md)
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
