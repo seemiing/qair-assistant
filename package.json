@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && prettier --check src server tests scripts",
     "format": "prettier --write src server tests scripts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "brain": ".tools/node-v24.21.0-linux-x64/bin/node brain/brain.mjs",
+    "chat": ".tools/node-v24.21.0-linux-x64/bin/node brain/chat.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

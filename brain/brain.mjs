@@ -1,0 +1,78 @@
+// Openstar brain: long-lived process that hosts OpenClaw lite and answers chat requests.
+// Run with Node >= 24 (see ../.tools). HTTP API on 127.0.0.1 only.
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+const home = os.homedir();
+const root = process.env.OPENSTAR_HOME ?? path.join(home, ".openstar");
+process.env.OPENCLAW_STATE_DIR ??= path.join(root, "state");
+process.env.OPENCLAW_CONFIG_PATH ??= path.join(root, "openclaw.json");
+const lite = process.env.OPENSTAR_OPENCLAW_DIR ?? path.join(home, "projects/openclaw");
+const port = Number(process.env.OPENSTAR_BRAIN_PORT ?? 8792);
+const SESSION = "openstar-main";
+const STYLE =
+  "You are Openstar, a voice assistant shown on a TV. Reply in short, plain spoken English sentences. No markdown, no lists, no emoji.";
+
+const { agentCommandFromIngress } = await import(`${lite}/dist/plugin-sdk/agent-runtime.js`);
+
+let queue = Promise.resolve();
+function ask(message) {
+  const run = queue.then(async () => {
+    const t0 = Date.now();
+    const r = await agentCommandFromIngress({
+      message,
+      agentId: "main",
+      sessionId: SESSION,
+      allowModelOverride: false,
+      senderIsOwner: true,
+      deliver: false,
+      extraSystemPrompt: STYLE,
+    });
+    const text = (r?.payloads ?? []).map((p) => p.text).filter(Boolean).join("\n").trim();
+    return { text, ms: Date.now() - t0 };
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
+let ready = false;
+const server = http.createServer(async (req, res) => {
+  const send = (code, body) => {
+    res.writeHead(code, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  if (req.method === "GET" && req.url === "/healthz") return send(ready ? 200 : 503, { ready });
+  if (req.method === "POST" && req.url === "/chat") {
+    let raw = "";
+    for await (const c of req) {
+      raw += c;
+      if (raw.length > 20000) return send(413, { error: "too large" });
+    }
+    let message;
+    try {
+      message = String(JSON.parse(raw).message ?? "").trim();
+    } catch {
+      return send(400, { error: "bad json" });
+    }
+    if (!message) return send(400, { error: "empty message" });
+    try {
+      return send(200, await ask(message));
+    } catch (e) {
+      return send(500, { error: String(e?.message ?? e) });
+    }
+  }
+  send(404, { error: "not found" });
+});
+server.listen(port, "127.0.0.1", () => console.log(`brain listening on 127.0.0.1:${port}, warming up...`));
+
+// Warm-up turn so the first real question is not slow.
+const w0 = Date.now();
+ask("Say ready.")
+  .then(() => {
+    ready = true;
+    console.log(`brain ready (warm-up ${((Date.now() - w0) / 1000).toFixed(1)}s)`);
+  })
+  .catch((e) => console.error("warm-up failed:", e?.message ?? e));
+
+for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => server.close(() => process.exit(0)));
