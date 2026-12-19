@@ -16,4 +16,8 @@ export const BRAIN_URL =
     ? 'http://127.0.0.1:8792'
     : '';
 /** Silence between two spoken sentences. */
-export const SENTENCE_GAP_S = 0.15;
+export const SENTENCE_GAP_S = 0.05;
+/** Edge TTS pads every clip with silence; trim anything quieter than this at both ends. */
+export const TRIM_LEVEL = 0.012;
+/** Silence kept at each end of a trimmed clip. */
+export const TRIM_KEEP_S = 0.04;

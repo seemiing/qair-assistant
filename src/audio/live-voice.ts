@@ -1,4 +1,4 @@
-import { BRAIN_URL, SENTENCE_GAP_S } from '../config.ts';
+import { BRAIN_URL, MAX_SENTENCES, SENTENCE_GAP_S, TRIM_KEEP_S, TRIM_LEVEL } from '../config.ts';
 import type { SentenceCue, Style } from '../types.ts';
 
 interface SentenceEvent {
@@ -31,8 +31,7 @@ export class LiveVoice {
   private busyUntil = 0;
   private chain: Promise<void> = Promise.resolve();
   private source: EventSource | null = null;
-  /** Called when a reply has arrived, before any of its audio: shows the first sentence early. */
-  onPreview: ((cue: { id: string; text: string; style: Style }) => void) | null = null;
+  private readonly replies = new Map<string, ReplyEvent['sentences']>();
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -47,9 +46,9 @@ export class LiveVoice {
     const source = new EventSource(`${BRAIN_URL}/events`);
     source.addEventListener('reply', (event) => {
       const data = JSON.parse((event as MessageEvent<string>).data) as ReplyEvent;
-      const first = data.sentences[0];
-      if (first)
-        this.onPreview?.({ id: `${data.replyId}-0`, text: first.text, style: first.style });
+      this.replies.set(data.replyId, data.sentences);
+      // Keep only the latest few replies.
+      for (const id of [...this.replies.keys()].slice(0, -5)) this.replies.delete(id);
     });
     source.addEventListener('sentence', (event) => {
       const data = JSON.parse((event as MessageEvent<string>).data) as SentenceEvent;
@@ -86,8 +85,9 @@ export class LiveVoice {
     const now = this.context.currentTime;
     const gap = this.busyUntil > now ? SENTENCE_GAP_S : 0;
     const at = Math.max(now + 0.05, this.busyUntil + gap);
-    node.start(at);
-    this.busyUntil = at + buffer.duration;
+    const [from, to] = trimmed(buffer);
+    node.start(at, from, to - from);
+    this.busyUntil = at + (to - from);
     this.pending.push({
       at,
       cue: {
@@ -95,8 +95,27 @@ export class LiveVoice {
         text: event.text,
         style: event.style,
         startMs: at * 1000,
-        durationMs: buffer.duration * 1000,
+        durationMs: (to - from) * 1000,
+        // Sentences are shown in groups, all at once when the first of the group starts.
+        group:
+          event.index % MAX_SENTENCES === 0
+            ? this.replies.get(event.replyId)?.slice(event.index, event.index + MAX_SENTENCES)
+            : undefined,
       },
     });
   }
+}
+
+/** [start, end] in seconds with the silence at both ends cut off (never empty). */
+function trimmed(buffer: AudioBuffer): [number, number] {
+  const data = buffer.getChannelData(0);
+  let first = 0;
+  while (first < data.length && Math.abs(data[first] ?? 0) < TRIM_LEVEL) first++;
+  let last = data.length - 1;
+  while (last > first && Math.abs(data[last] ?? 0) < TRIM_LEVEL) last--;
+  if (first >= last) return [0, buffer.duration];
+  const rate = buffer.sampleRate;
+  const from = Math.max(0, first / rate - TRIM_KEEP_S);
+  const to = Math.min(buffer.duration, last / rate + TRIM_KEEP_S);
+  return [from, to];
 }

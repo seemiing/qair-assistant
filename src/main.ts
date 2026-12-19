@@ -106,7 +106,6 @@ async function startLive(
   let color: Rgb = ACCENT.normal;
   let level = 0.1;
   let lastSpoke = 0;
-  let previewed = '';
   let thinking = false;
   // The kiosk (talks to the brain directly) has no typing box; other pages do.
   if (!BRAIN_URL)
@@ -120,13 +119,6 @@ async function startLive(
         }
       },
     );
-  voice.onPreview = (cue) => {
-    if (state === 'LISTENING') subtitles.clear();
-    previewed = cue.id;
-    style = cue.style;
-    subtitles.add({ id: cue.id, text: cue.text, style: cue.style, startMs: 0, durationMs: 0 });
-    lastSpoke = performance.now();
-  };
 
   let drawnAt = 0;
   const frame = (now: number) => {
@@ -135,10 +127,11 @@ async function startLive(
     drawnAt = now;
     for (const cue of voice.due()) {
       style = cue.style;
-      // The first sentence is already on screen from the preview.
-      if (cue.id === previewed) continue;
-      if (state === 'LISTENING') subtitles.clear();
-      subtitles.add(cue);
+      // A group of sentences appears together when its first sentence starts.
+      if (!cue.group) continue;
+      subtitles.clear();
+      for (const [i, line] of cue.group.entries())
+        subtitles.add({ ...cue, id: `${cue.id}.${i}`, text: line.text, style: line.style });
     }
     const speaking = voice.speaking();
     if (speaking) lastSpoke = now;

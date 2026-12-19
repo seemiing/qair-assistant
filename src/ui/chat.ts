@@ -51,6 +51,8 @@ export function createChat(
     onGesture(); // typing and Enter count as a user action: unlock sound
     const message = input.value.trim();
     if (!message || busy) return;
+    // Clear the box at once; on failure the text comes back (see below).
+    input.value = '';
     setBusy(true);
     void (async () => {
       try {
@@ -60,10 +62,8 @@ export function createChat(
           body: JSON.stringify({ message }),
         });
         if (!response.ok) throw new Error(String(response.status));
-        input.value = '';
       } catch {
         // Show the error where the text was; the text comes back after a few seconds.
-        input.value = '';
         root.classList.add('err');
         input.placeholder = 'Cannot reach the brain. Try again in a few seconds.';
         clearTimeout(errorTimer);
