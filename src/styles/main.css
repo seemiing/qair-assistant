@@ -225,3 +225,21 @@ body {
   visibility: hidden;
   line-height: var(--pitch);
 }
+
+/* THINKING: faint green wash and status colour, faded in and out with the waveform colour */
+#tint {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s;
+  background: radial-gradient(ellipse at 50% 45%, #0a2a22 0%, #05120f 55%, #02060a 100%);
+}
+.thinking #tint {
+  opacity: 1;
+}
+#status {
+  transition: color 0.8s;
+}
+.thinking #status {
+  color: #2f8a63;
+}

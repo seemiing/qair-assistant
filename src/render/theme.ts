@@ -9,6 +9,9 @@ export const ACCENT: Record<Style, Rgb> = {
   alert: [255, 176, 60],
 };
 
+/** Waveform colour while the brain is thinking. */
+export const THINKING_COLOR: Rgb = [60, 220, 130];
+
 export function mix(from: Rgb, to: Rgb, t: number): Rgb {
   return [0, 1, 2].map((i) => from[i]! + (to[i]! - from[i]!) * t) as Rgb;
 }

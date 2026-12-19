@@ -6,7 +6,7 @@ import { createAnalyser } from './audio/analyser.ts';
 import { FileSource } from './audio/file-source.ts';
 import { LiveVoice } from './audio/live-voice.ts';
 import { BAR_COUNT, BRAIN_URL, MAX_FPS, REPLAY_DELAY_MS } from './config.ts';
-import { ACCENT, mix, type Rgb } from './render/theme.ts';
+import { ACCENT, THINKING_COLOR, mix, type Rgb } from './render/theme.ts';
 import { createWaveform } from './render/waveform.ts';
 import demoScript from './script/demo-script.json';
 import { Scheduler } from './script/scheduler.ts';
@@ -132,6 +132,7 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
     if (next !== state) {
       state = next;
       element('status').textContent = next;
+      document.body.classList.toggle('thinking', next === 'THINKING');
     }
     if (!speaking && lastSpoke && now - lastSpoke > REPLAY_DELAY_MS) {
       lastSpoke = 0;
@@ -140,9 +141,10 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
     }
     prompter.tick(now);
     const audio = analyser.read();
-    const idle = 0.1 + 0.03 * Math.sin(now / 900);
+    const thinkingNow = state === 'THINKING';
+    const idle = thinkingNow ? 0.17 + 0.05 * Math.sin(now / 450) : 0.1 + 0.03 * Math.sin(now / 900);
     level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.44;
-    color = mix(color, ACCENT[style], 0.12);
+    color = mix(color, thinkingNow ? THINKING_COLOR : ACCENT[style], 0.12);
     const bars = speaking
       ? audio.bars
       : Array.from({ length: BAR_COUNT }, (_, i) => 0.4 + 0.3 * Math.sin(i * 1.7 + now / 600));
