@@ -1,4 +1,11 @@
-import { ARMED_MS, BARGE_IN_MIN_MS, FOLLOW_UP_MS, MIN_UTTERANCE_MS } from './config.ts';
+import {
+  ARMED_MS,
+  BARGE_HOLD_MS,
+  BARGE_LEVEL,
+  BARGE_LOUD_RATIO,
+  FOLLOW_UP_MS,
+  MIN_UTTERANCE_MS,
+} from './config.ts';
 import { openMic, type Mic } from './mic.ts';
 import type { Stt } from './stt.ts';
 import { startVad } from './vad.ts';
@@ -104,20 +111,31 @@ export class VoiceController {
     this.hearing = true;
     this.log('speech', 'start');
     if (this.bargeIn && this.host.speaking()) {
-      clearTimeout(this.bargeTimer);
-      this.bargeTimer = window.setTimeout(() => {
-        if (this.hearing && this.host.speaking()) {
+      // Only real, loud speech may cut the assistant off: sample the mic level for a moment.
+      clearInterval(this.bargeTimer);
+      let loud = 0;
+      let total = 0;
+      const startedAt = performance.now();
+      this.bargeTimer = window.setInterval(() => {
+        if (!this.hearing || !this.host.speaking()) return clearInterval(this.bargeTimer);
+        total++;
+        if ((this.mic?.read().level ?? 0) >= BARGE_LEVEL) loud++;
+        if (performance.now() - startedAt < BARGE_HOLD_MS) return;
+        clearInterval(this.bargeTimer);
+        if (loud / total >= BARGE_LOUD_RATIO) {
           this.host.stopSpeaking();
           this.awakeUntil = performance.now() + ARMED_MS;
           this.log('barge-in', 'assistant stopped');
+        } else {
+          this.log('barge-in', `too quiet (${loud}/${total} loud), ignored`);
         }
-      }, BARGE_IN_MIN_MS);
+      }, 40);
     }
   }
 
   private speechEnd(audio: Float32Array): void {
     this.hearing = false;
-    clearTimeout(this.bargeTimer);
+    clearInterval(this.bargeTimer);
     const ms = (audio.length / 16000) * 1000;
     this.log('speech', `end ${Math.round(ms)} ms`);
     if (ms < MIN_UTTERANCE_MS) return;

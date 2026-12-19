@@ -1,5 +1,5 @@
 import { MicVAD } from '@ricky0123/vad-web';
-import { ASSET_BASE, VAD_REDEMPTION_MS } from './config.ts';
+import { ASSET_BASE, VAD_NEGATIVE, VAD_POSITIVE, VAD_REDEMPTION_MS } from './config.ts';
 
 export interface VadEvents {
   /** Speech has been going on for a few frames (not a click). */
@@ -19,6 +19,8 @@ export async function startVad(
   const vad = await MicVAD.new({
     model: 'v6',
     redemptionMs: VAD_REDEMPTION_MS,
+    positiveSpeechThreshold: VAD_POSITIVE,
+    negativeSpeechThreshold: VAD_NEGATIVE,
     audioContext: context,
     getStream: async () => stream,
     // The stream belongs to the caller: never stop its tracks.
