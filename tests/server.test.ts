@@ -38,3 +38,33 @@ test('forwards only /events and /audio to the brain port', async () => {
   proxied.close();
   brain.close();
 });
+
+test('forwards POST /chat only when chat is enabled, passing on just the message', async () => {
+  const { createServer } = await import('node:http');
+  const seen: string[] = [];
+  const brain = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      seen.push(raw);
+      res.setHeader('content-type', 'application/json');
+      res.end('{"text":"ok"}');
+    });
+  });
+  await new Promise<void>((done) => brain.listen(0, '127.0.0.1', done));
+  const brainPort = (brain.address() as AddressInfo).port;
+  const open = createStaticServer(dir, { brainPort, chat: true });
+  await new Promise<void>((done) => open.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(open.address() as AddressInfo).port}`;
+  const post = (body: string, headers: Record<string, string> = {}) =>
+    fetch(`${url}/chat`, { method: 'POST', body, headers });
+  expect((await post('{"message":" hi ","silent":true,"role":"admin"}')).status).toBe(200);
+  expect(seen).toEqual(['{"message":"hi"}']);
+  expect((await post('{"message":""}')).status).toBe(400);
+  expect((await post('nope')).status).toBe(400);
+  expect((await post('x'.repeat(5000))).status).toBe(413);
+  expect((await post('{"message":"hi"}', { origin: 'http://evil.example' })).status).toBe(403);
+  expect((await fetch(`${url}/chat`)).status).toBe(404);
+  open.close();
+  brain.close();
+});

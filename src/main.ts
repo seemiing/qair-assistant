@@ -5,12 +5,13 @@ import './styles/main.css';
 import { createAnalyser } from './audio/analyser.ts';
 import { FileSource } from './audio/file-source.ts';
 import { LiveVoice } from './audio/live-voice.ts';
-import { BAR_COUNT, MAX_FPS, REPLAY_DELAY_MS } from './config.ts';
+import { BAR_COUNT, BRAIN_URL, MAX_FPS, REPLAY_DELAY_MS } from './config.ts';
 import { ACCENT, mix, type Rgb } from './render/theme.ts';
 import { createWaveform } from './render/waveform.ts';
 import demoScript from './script/demo-script.json';
 import { Scheduler } from './script/scheduler.ts';
 import type { SentenceCue, Style, UiState } from './types.ts';
+import { createChat } from './ui/chat.ts';
 import { startClock } from './ui/header.ts';
 import { createSubtitles } from './ui/subtitles.ts';
 
@@ -106,6 +107,9 @@ async function startLive(
   let level = 0.1;
   let lastSpoke = 0;
   let previewed = '';
+  let thinking = false;
+  // The kiosk (talks to the brain directly) has no typing box; other pages do.
+  if (!BRAIN_URL) createChat(element('chat'), (busy) => (thinking = busy));
   voice.onPreview = (cue) => {
     if (state === 'LISTENING') subtitles.clear();
     previewed = cue.id;
@@ -128,7 +132,7 @@ async function startLive(
     }
     const speaking = voice.speaking();
     if (speaking) lastSpoke = now;
-    const next: UiState = speaking ? 'SPEAKING' : 'LISTENING';
+    const next: UiState = speaking ? 'SPEAKING' : thinking ? 'THINKING' : 'LISTENING';
     if (next !== state) {
       state = next;
       element('status').textContent = next;

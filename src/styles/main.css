@@ -86,3 +86,97 @@ body {
   font-size: 1vw;
   cursor: pointer;
 }
+
+/* Typing box: only on pages that are not the kiosk (see ui/chat.ts) */
+.has-chat #subtitles {
+  bottom: 19%;
+}
+.has-chat #status {
+  bottom: 11.5%;
+}
+#chat {
+  position: absolute;
+  left: 50%;
+  bottom: 3.2%;
+  transform: translateX(-50%);
+  width: 42%;
+  min-width: 260px;
+  height: 56px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(8, 20, 40, 0.62);
+  border: 1px solid rgba(80, 170, 230, 0.28);
+  box-shadow:
+    0 0 24px rgba(0, 170, 255, 0.1),
+    inset 0 0 14px rgba(0, 120, 200, 0.08);
+  backdrop-filter: blur(6px);
+  cursor: auto;
+}
+#chat[hidden] {
+  display: none;
+}
+#chat form {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 0 8px 0 28px;
+  box-sizing: border-box;
+}
+#chat input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: #d8f3ff;
+  font:
+    300 17px 'Inter',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+}
+#chat input::placeholder {
+  color: #3d6b88;
+}
+#chat button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(25, 160, 235, 0.18);
+  border: 1px solid rgba(90, 200, 255, 0.45);
+  color: #9fe4ff;
+  box-shadow: 0 0 14px rgba(0, 190, 255, 0.25);
+  cursor: pointer;
+}
+#chat button svg {
+  width: 48%;
+  height: 48%;
+}
+#chat:focus-within {
+  border-color: rgba(100, 215, 255, 0.65);
+  box-shadow:
+    0 0 30px rgba(0, 190, 255, 0.22),
+    inset 0 0 14px rgba(0, 120, 200, 0.1);
+}
+#chat.busy {
+  opacity: 0.75;
+}
+#chat.busy button {
+  background: transparent;
+  border-color: rgba(90, 200, 255, 0.2);
+  color: #3d6b88;
+  box-shadow: none;
+  cursor: default;
+}
+#chat.err {
+  border-color: rgba(255, 190, 92, 0.55);
+}
+#chat.err input::placeholder {
+  color: #ffbe5c;
+}

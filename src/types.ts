@@ -9,4 +9,4 @@ export interface SentenceCue {
   durationMs: number;
 }
 
-export type UiState = 'LISTENING' | 'SPEAKING';
+export type UiState = 'LISTENING' | 'THINKING' | 'SPEAKING';
