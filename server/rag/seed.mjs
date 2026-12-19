@@ -70,27 +70,6 @@ const docs = [
     'Ba hướng chính: (1) robot tự hành trong nhà kính và ruộng; (2) mạng cảm biến đo độ ẩm, đạm, lân, kali của đất; (3) AI chạy trên thiết bị biên như Jetson và Raspberry Pi.',
   ],
   [
-    'Dự án: Robot hái dâu',
-    'du-an',
-    'public',
-    null,
-    'Dự án robot hái dâu trong nhà kính, dùng thị giác máy tính để nhận biết quả chín. Giai đoạn hiện tại: thử nghiệm bàn kẹp mềm. Dự án mẫu, không có thật.',
-  ],
-  [
-    'Dự án: Mạng cảm biến đất',
-    'du-an',
-    'public',
-    null,
-    'Triển khai 30 nút cảm biến đo độ ẩm, đạm, lân, kali và pH của đất, gửi dữ liệu về trạm trung tâm mỗi 6 giờ.',
-  ],
-  [
-    'Dự án: AI biên cho nhà kính',
-    'du-an',
-    'public',
-    null,
-    'Chạy mô hình phát hiện sâu bệnh trực tiếp trên Jetson Orin Nano, không cần gửi ảnh lên cloud.',
-  ],
-  [
     'Thành tựu nổi bật',
     'thanh-tuu',
     'public',
