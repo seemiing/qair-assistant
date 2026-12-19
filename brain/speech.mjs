@@ -14,9 +14,12 @@ export function splitSentences(text) {
   return parts.map((s) => s.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
-/** Placeholder until the agent labels sentences: an exclamation mark reads as emphasis. */
-export function styleOf(sentence) {
-  return sentence.endsWith('!') ? 'emph' : 'normal';
+/**
+ * Live replies use one subtitle style. The emph/alert emotion styles of the approved mockup
+ * were dropped by the project owner (2026-12-19); the UI still supports them for the ?demo clip.
+ */
+export function styleOf() {
+  return 'normal';
 }
 
 export async function synthesize(text) {
