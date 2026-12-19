@@ -262,6 +262,77 @@ const docs = [
     'g-edge',
     'Tháng này: tối ưu mô hình phát hiện bệnh lá. Tháng sau: thử nghiệm trên nhà kính thật.',
   ],
+  // 5 dự án mẫu (công khai + nội bộ)
+  [
+    'Dự án AgriBot: robot tự hành đi luống',
+    'du-an',
+    'public',
+    null,
+    'AgriBot là robot bốn bánh tự đi dọc luống trong nhà kính, chụp ảnh cây và đo nhiệt độ, độ ẩm không khí để báo cáo hằng ngày. Mục tiêu là thay người đi kiểm tra luống mỗi sáng.\n\nTrạng thái: đang thử nghiệm trong nhà kính số 1. Nhóm phụ trách: Nhóm Robot nông nghiệp.',
+  ],
+  [
+    'AgriBot: chi tiết kỹ thuật và tiến độ',
+    'du-an',
+    'internal',
+    'g-robot',
+    'Phần cứng: Jetson Orin Nano #1, lidar 2D và IMU. Mốc: định vị trong luống đạt sai số dưới 5 cm (xong); tự quay đầu cuối luống (đang làm); chạy liên tục 4 giờ (kế hoạch tháng sau).\n\nLỗi đã biết: lidar bị nhiễu khi lá phản xạ mạnh.',
+  ],
+  [
+    'Dự án StrawPick: robot hái dâu',
+    'du-an',
+    'public',
+    null,
+    'StrawPick là robot tay máy dùng camera nhận biết quả dâu chín và hái bằng bàn kẹp mềm để không làm dập quả. Trong thử nghiệm trên bàn thí nghiệm, robot hái đúng khoảng 8 trên 10 quả.\n\nTrạng thái: đang thử nghiệm bàn kẹp. Nhóm phụ trách: Nhóm Robot nông nghiệp.',
+  ],
+  [
+    'StrawPick: chi tiết kỹ thuật và tiến độ',
+    'du-an',
+    'internal',
+    'g-robot',
+    'Mô hình nhận biết độ chín chạy trên Jetson Xavier NX. Tay máy 5 bậc tự do, bàn kẹp thay đệm silicon mỗi tháng.\n\nViệc cần làm: giảm thời gian mỗi lần hái từ 12 giây xuống 6 giây.',
+  ],
+  [
+    'Dự án SoilNet: mạng cảm biến đất',
+    'du-an',
+    'public',
+    null,
+    'SoilNet là mạng 30 nút cảm biến đo độ ẩm, đạm, lân, kali và pH của đất, gửi dữ liệu về trạm trung tâm mỗi 6 giờ qua sóng LoRa. Giúp nông dân biết khi nào cần tưới hoặc bón phân.\n\nTrạng thái: đang chạy trên 3 ô thí nghiệm A, B, C. Nhóm phụ trách: Nhóm Cảm biến đất.',
+  ],
+  [
+    'SoilNet: chi tiết kỹ thuật và vận hành',
+    'du-an',
+    'internal',
+    'g-soil',
+    'Trạm trung tâm là Raspberry Pi 5 #1. Cảm biến NPK hiệu chuẩn mỗi 3 tháng, lần gần nhất cách đây 2 tháng.\n\nSự cố thường gặp: nút ở ô C mất sóng khi trời mưa. Dữ liệu lưu trong bảng soil_readings.',
+  ],
+  [
+    'Dự án LeafGuard: phát hiện bệnh lá bằng AI',
+    'du-an',
+    'public',
+    null,
+    'LeafGuard gắn camera nhỏ trong nhà kính; mô hình AI chạy ngay trên thiết bị nhận ra lá bị bệnh phổ biến như đốm lá và phấn trắng, không cần gửi ảnh lên mạng. Độ chính xác khoảng 91% trên bộ ảnh thử nghiệm.\n\nTrạng thái: chuẩn bị chạy thử trong nhà kính thật. Nhóm phụ trách: Nhóm AI trên thiết bị biên.',
+  ],
+  [
+    'LeafGuard: chi tiết kỹ thuật và rủi ro',
+    'du-an',
+    'internal',
+    'g-edge',
+    'Mô hình YOLO nhỏ chuyển sang TensorRT FP16 chạy trên Jetson Orin Nano #2, độ trễ 38 ms mỗi ảnh. Bộ ảnh 4.200 ảnh, gắn nhãn 3 lớp bệnh.\n\nRủi ro: ảnh chụp buổi chiều bị ngược sáng làm giảm độ chính xác.',
+  ],
+  [
+    'Dự án AquaSmart: tưới tiết kiệm nước',
+    'du-an',
+    'public',
+    null,
+    'AquaSmart quyết định khi nào tưới dựa trên độ ẩm đất và dự báo thời tiết, mục tiêu tiết kiệm khoảng 30% nước so với tưới theo giờ cố định.\n\nTrạng thái: giai đoạn mô phỏng, chưa lắp ngoài thực địa. Phối hợp giữa Nhóm Cảm biến đất và Nhóm AI trên thiết bị biên.',
+  ],
+  [
+    'AquaSmart: chi tiết kỹ thuật và tiến độ',
+    'du-an',
+    'internal',
+    'g-soil',
+    'Mô phỏng chạy trên Server GPU 2; điều khiển bơm qua Raspberry Pi 4 #2 và rơ-le. Mốc: mô hình mô phỏng (xong); thuật toán điều khiển (đang làm); thử trên ô A (kế hoạch).\n\nCần dữ liệu độ ẩm của SoilNet liên tục ít nhất 30 ngày.',
+  ],
 ];
 for (const [title, category, visibility, groupId, text] of docs) {
   rag.upsertDocument(ADMIN, {
