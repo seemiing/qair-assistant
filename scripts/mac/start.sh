@@ -18,6 +18,9 @@ start() { # name, command...
 start 9router 9router --host 127.0.0.1 --no-browser --skip-update
 for _ in $(seq 20); do curl -s -o /dev/null http://127.0.0.1:20128/ && break; sleep 1; done
 cd "$repo"
+# OPENSTAR_LLM=ollama uses ~/.openstar/openclaw-ollama.json (local Ollama); default is 9router.
+[ "${OPENSTAR_LLM:-}" = ollama ] && export OPENCLAW_CONFIG_PATH=$HOME/.openstar/openclaw-ollama.json
+lite=$(cd "$lite" && pwd)
 OPENSTAR_OPENCLAW_DIR=$lite start brain node brain/brain.mjs
 OPENSTAR_PORT=8791 start ui node server/static-server.mjs
 echo "UI: http://127.0.0.1:8791  (mic: add ?voice, in Chrome/Safari)"
