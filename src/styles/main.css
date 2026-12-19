@@ -231,19 +231,27 @@ body {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.8s;
+  transition: opacity 1.6s;
   background: radial-gradient(ellipse at 50% 45%, #0a2a22 0%, #05120f 55%, #02060a 100%);
 }
 .thinking #tint {
   opacity: 1;
 }
 #status {
-  transition: color 0.8s;
+  transition: color 1.6s;
 }
 .thinking #status {
   color: #2f8a63;
 }
-#prompter .normal {
+#prompter .roll > div {
+  opacity: 0.55;
+  text-shadow: none;
+  transition:
+    opacity 0.6s,
+    text-shadow 0.6s;
+}
+#prompter .roll > div.cur {
+  opacity: 1;
   text-shadow:
     0 0 10px rgba(0, 200, 255, 0.45),
     0 0 26px rgba(0, 170, 255, 0.28);

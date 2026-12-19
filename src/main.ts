@@ -144,7 +144,7 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
     const thinkingNow = state === 'THINKING';
     const idle = thinkingNow ? 0.17 + 0.05 * Math.sin(now / 450) : 0.1 + 0.03 * Math.sin(now / 900);
     level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.44;
-    color = mix(color, thinkingNow ? THINKING_COLOR : ACCENT[style], 0.12);
+    color = mix(color, thinkingNow ? THINKING_COLOR : ACCENT[style], 0.055);
     const bars = speaking
       ? audio.bars
       : Array.from({ length: BAR_COUNT }, (_, i) => 0.4 + 0.3 * Math.sin(i * 1.7 + now / 600));

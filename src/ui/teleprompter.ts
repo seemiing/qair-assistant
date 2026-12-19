@@ -58,6 +58,7 @@ export function createTeleprompter(root: HTMLElement) {
   }
 
   function show(line: number) {
+    for (const [n, el] of [...roll.children].entries()) el.classList.toggle('cur', n === line);
     roll.style.transform = `translateY(${(ROWS_ABOVE - line) * pitch}px)`;
   }
 
