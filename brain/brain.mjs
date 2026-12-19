@@ -75,6 +75,8 @@ function emit(event, data) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const c of clients) c.write(msg);
 }
+/** Sentences to have ready before the voice starts (OPENSTAR_PREBUFFER, default 3). */
+const PREBUFFER = Math.max(1, Number(process.env.OPENSTAR_PREBUFFER ?? 3));
 function speak(text) {
   const replyId = randomUUID();
   const sentences = splitSentences(text);
@@ -88,6 +90,9 @@ function speak(text) {
     synthesize(s).catch((e) => (console.error('tts failed:', e?.message ?? e), null)),
   );
   (async () => {
+    // Hold the voice until the first few sentences are synthesized, so playback does not stall
+    // between them (a later sentence is usually ready by the time an earlier one ends).
+    await Promise.all(jobs.slice(0, PREBUFFER));
     for (const [i, s] of sentences.entries()) {
       const mp3 = await jobs[i];
       if (!mp3) continue;
