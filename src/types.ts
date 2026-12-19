@@ -7,8 +7,9 @@ export interface SentenceCue {
   /** Measured on the audio clock. */
   startMs: number;
   durationMs: number;
-  /** Live mode: the sentences to show together when this one starts (first of a group). */
-  group?: { text: string; style: Style }[];
+  /** Live mode: position in the reply, and (first sentence only) the whole reply's sentences. */
+  index?: number;
+  reply?: string[];
 }
 
 export type UiState = 'LISTENING' | 'THINKING' | 'SPEAKING';

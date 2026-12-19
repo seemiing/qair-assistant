@@ -14,6 +14,7 @@ import type { SentenceCue, Style, UiState } from './types.ts';
 import { createChat } from './ui/chat.ts';
 import { startClock } from './ui/header.ts';
 import { createSubtitles } from './ui/subtitles.ts';
+import { createTeleprompter } from './ui/teleprompter.ts';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -24,8 +25,7 @@ async function start() {
   const notice = element('notice');
 
   const context = new AudioContext();
-  if (!new URLSearchParams(location.search).has('demo'))
-    return startLive(context, subtitles, waveform);
+  if (!new URLSearchParams(location.search).has('demo')) return startLive(context, waveform);
   const source = await FileSource.load(context, '/audio/demo-voice.wav');
   const analyser = createAnalyser(context, source.getAudioNode());
 
@@ -94,11 +94,7 @@ async function start() {
 }
 
 /** Live mode: the brain pushes sentences, we speak and show them. `?demo` keeps the M1 clip. */
-async function startLive(
-  context: AudioContext,
-  subtitles: ReturnType<typeof createSubtitles>,
-  waveform: ReturnType<typeof createWaveform>,
-) {
+async function startLive(context: AudioContext, waveform: ReturnType<typeof createWaveform>) {
   const voice = new LiveVoice(context);
   const analyser = createAnalyser(context, voice.getAudioNode());
   let state: UiState = 'LISTENING';
@@ -106,6 +102,7 @@ async function startLive(
   let color: Rgb = ACCENT.normal;
   let level = 0.1;
   let lastSpoke = 0;
+  const prompter = createTeleprompter(element('prompter'));
   let thinking = false;
   // The kiosk (talks to the brain directly) has no typing box; other pages do.
   if (!BRAIN_URL)
@@ -127,11 +124,7 @@ async function startLive(
     drawnAt = now;
     for (const cue of voice.due()) {
       style = cue.style;
-      // A group of sentences appears together when its first sentence starts.
-      if (!cue.group) continue;
-      subtitles.clear();
-      for (const [i, line] of cue.group.entries())
-        subtitles.add({ ...cue, id: `${cue.id}.${i}`, text: line.text, style: line.style });
+      prompter.onSentence(cue.index ?? 0, cue.durationMs, now, cue.reply);
     }
     const speaking = voice.speaking();
     if (speaking) lastSpoke = now;
@@ -143,8 +136,9 @@ async function startLive(
     if (!speaking && lastSpoke && now - lastSpoke > REPLAY_DELAY_MS) {
       lastSpoke = 0;
       style = 'normal';
-      subtitles.fadeOut();
+      prompter.fadeOut();
     }
+    prompter.tick(now);
     const audio = analyser.read();
     const idle = 0.1 + 0.03 * Math.sin(now / 900);
     level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.44;

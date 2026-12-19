@@ -180,3 +180,48 @@ body {
 #chat.err input::placeholder {
   color: #ffbe5c;
 }
+
+/* Teleprompter subtitles (live mode): fixed window, block jumps up one line at a time */
+#prompter {
+  --pitch: 3.1vw;
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  transform: translateX(-50%);
+  width: 62%;
+  height: calc(var(--pitch) * 4);
+  overflow: hidden;
+  font-size: 2vw;
+  text-align: center;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 35%,
+    #000 65%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, transparent 0, #000 35%, #000 65%, transparent 100%);
+  transition: opacity 0.7s;
+}
+.has-chat #prompter {
+  bottom: 17%;
+}
+#prompter.off {
+  opacity: 0;
+}
+#prompter .roll {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#prompter .roll > div {
+  height: var(--pitch);
+  line-height: var(--pitch);
+  white-space: nowrap;
+}
+#prompter .probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  visibility: hidden;
+  line-height: var(--pitch);
+}

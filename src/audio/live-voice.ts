@@ -1,4 +1,4 @@
-import { BRAIN_URL, MAX_SENTENCES, SENTENCE_GAP_S, TRIM_KEEP_S, TRIM_LEVEL } from '../config.ts';
+import { BRAIN_URL, SENTENCE_GAP_S, TRIM_KEEP_S, TRIM_LEVEL } from '../config.ts';
 import type { SentenceCue, Style } from '../types.ts';
 
 interface SentenceEvent {
@@ -96,11 +96,8 @@ export class LiveVoice {
         style: event.style,
         startMs: at * 1000,
         durationMs: (to - from) * 1000,
-        // Sentences are shown in groups, all at once when the first of the group starts.
-        group:
-          event.index % MAX_SENTENCES === 0
-            ? this.replies.get(event.replyId)?.slice(event.index, event.index + MAX_SENTENCES)
-            : undefined,
+        index: event.index,
+        reply: event.index === 0 ? this.replies.get(event.replyId)?.map((x) => x.text) : undefined,
       },
     });
   }
