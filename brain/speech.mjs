@@ -3,7 +3,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
 const VOICE = process.env.OPENSTAR_VOICE ?? 'en-GB-RyanNeural';
 /** Speaking speed relative to normal; Edge TTS default felt slow on the TV. */
-const RATE = process.env.OPENSTAR_RATE ?? '+20%';
+const RATE = process.env.OPENSTAR_RATE ?? '-4%';
 
 export function splitSentences(text) {
   const parts =
