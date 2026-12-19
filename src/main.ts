@@ -108,14 +108,15 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
   const prompter = createTeleprompter(element('prompter'));
   let thinking = false;
 
-  // Voice input (?voice, or ?voice=debug for an event log): wake word, VAD, STT, barge-in.
+  // Voice input (wake word, VAD, STT, barge-in) is on by default. ?voice=off turns it off,
+  // ?voice=debug adds an event log.
   const params = new URLSearchParams(location.search);
   const voiceParam = params.get('voice');
   let controller: VoiceController | null = null;
   let listen: ReturnType<typeof createListenIndicator> | null = null;
   let view: VoiceView | null = null;
   let micLevel = 0;
-  if (voiceParam !== null) {
+  if (voiceParam !== 'off' && voiceParam !== '0') {
     listen = createListenIndicator(element('listen'));
     const log = voiceParam === 'debug' ? createDebugLog(element('voice-log')) : undefined;
     const stt = createWhisperStt();

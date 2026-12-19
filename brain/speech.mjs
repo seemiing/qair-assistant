@@ -1,7 +1,7 @@
 // Splits a reply into sentences and turns each one into an MP3 with Edge TTS.
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
-const VOICE = process.env.OPENSTAR_VOICE ?? 'en-GB-RyanNeural';
+const VOICE = process.env.OPENSTAR_VOICE ?? 'en-US-AvaNeural';
 /** Speaking speed relative to normal; Edge TTS default felt slow on the TV. */
 const RATE = process.env.OPENSTAR_RATE ?? '-4%';
 

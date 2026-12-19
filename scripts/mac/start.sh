@@ -23,4 +23,4 @@ cd "$repo"
 lite=$(cd "$lite" && pwd)
 OPENSTAR_OPENCLAW_DIR=$lite start brain node brain/brain.mjs
 OPENSTAR_PORT=8791 start ui node server/static-server.mjs
-echo "UI: http://127.0.0.1:8791  (mic: add ?voice, in Chrome/Safari)"
+echo "UI: http://127.0.0.1:8791  (voice is on by default; ?voice=debug shows a log, ?voice=off disables it)"
