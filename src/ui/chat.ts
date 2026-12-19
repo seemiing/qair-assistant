@@ -6,7 +6,11 @@ const PLACEHOLDER = 'Ask Openstar…';
  * Typing box for pages that are not the kiosk (LAN page, dev server). The answer is not shown
  * here: the brain speaks it, and subtitles + voice arrive through the usual event stream.
  */
-export function createChat(root: HTMLElement, onBusy: (busy: boolean) => void) {
+export function createChat(
+  root: HTMLElement,
+  onBusy: (busy: boolean) => void,
+  onGesture: () => void,
+) {
   root.hidden = false;
   document.body.classList.add('has-chat');
   const input = document.createElement('input');
@@ -37,12 +41,14 @@ export function createChat(root: HTMLElement, onBusy: (busy: boolean) => void) {
     root.classList.remove('err');
     input.placeholder = PLACEHOLDER;
   };
+  input.addEventListener('keydown', onGesture);
   input.addEventListener('input', () => {
     clearTimeout(errorTimer);
     clearError();
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    onGesture(); // typing and Enter count as a user action: unlock sound
     const message = input.value.trim();
     if (!message || busy) return;
     setBusy(true);

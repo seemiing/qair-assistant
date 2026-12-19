@@ -109,7 +109,17 @@ async function startLive(
   let previewed = '';
   let thinking = false;
   // The kiosk (talks to the brain directly) has no typing box; other pages do.
-  if (!BRAIN_URL) createChat(element('chat'), (busy) => (thinking = busy));
+  if (!BRAIN_URL)
+    createChat(
+      element('chat'),
+      (busy) => (thinking = busy),
+      () => {
+        if (context.state !== 'running') {
+          void context.resume();
+          element('notice').hidden = true;
+        }
+      },
+    );
   voice.onPreview = (cue) => {
     if (state === 'LISTENING') subtitles.clear();
     previewed = cue.id;
