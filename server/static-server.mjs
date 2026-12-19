@@ -12,6 +12,10 @@ const TYPES = {
   '.wav': 'audio/wav',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
+  '.mjs': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.onnx': 'application/octet-stream',
+  '.json': 'application/json',
 };
 
 /** Brain paths always reachable through the page server (read-only). /chat is opt-in, see `chat`. */

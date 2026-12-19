@@ -15,6 +15,9 @@ import { createChat } from './ui/chat.ts';
 import { startClock } from './ui/header.ts';
 import { createSubtitles } from './ui/subtitles.ts';
 import { createTeleprompter } from './ui/teleprompter.ts';
+import { VoiceController, type VoiceView } from './voice/controller.ts';
+import { createWhisperStt } from './voice/stt.ts';
+import { createDebugLog, createListenIndicator } from './voice/ui.ts';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -104,6 +107,45 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
   let lastSpoke = 0;
   const prompter = createTeleprompter(element('prompter'));
   let thinking = false;
+
+  // Voice input (?voice, or ?voice=debug for an event log): wake word, VAD, STT, barge-in.
+  const params = new URLSearchParams(location.search);
+  const voiceParam = params.get('voice');
+  let controller: VoiceController | null = null;
+  let listen: ReturnType<typeof createListenIndicator> | null = null;
+  let view: VoiceView | null = null;
+  let micLevel = 0;
+  if (voiceParam !== null) {
+    listen = createListenIndicator(element('listen'));
+    const log = voiceParam === 'debug' ? createDebugLog(element('voice-log')) : undefined;
+    const stt = createWhisperStt();
+    stt.onStatus = (status, detail) => log?.('stt', `${status} ${detail ?? ''}`);
+    controller = new VoiceController(
+      {
+        context,
+        speaking: () => voice.speaking(),
+        stopSpeaking: () => voice.stop(),
+        ask: async (message) => {
+          thinking = true;
+          try {
+            const response = await fetch(`${BRAIN_URL}/chat`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ message }),
+            });
+            if (!response.ok) throw new Error(`brain answered ${response.status}`);
+          } finally {
+            thinking = false;
+          }
+        },
+      },
+      stt,
+      log,
+    );
+    if (params.get('bargein') === '0') controller.bargeIn = false;
+    void controller.start();
+  }
+
   // The kiosk (talks to the brain directly) has no typing box; other pages do.
   if (!BRAIN_URL)
     createChat(
@@ -143,12 +185,24 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
     const audio = analyser.read();
     const thinkingNow = state === 'THINKING';
     const idle = thinkingNow ? 0.17 + 0.05 * Math.sin(now / 450) : 0.1 + 0.03 * Math.sin(now / 900);
-    level += ((speaking ? Math.max(idle, audio.level) : idle) - level) * 0.44;
-    color = mix(color, thinkingNow ? THINKING_COLOR : ACCENT[style], 0.055);
+    // While nobody is speaking, the waveform follows the microphone, even before VAD triggers.
+    view = controller?.tick(now) ?? null;
+    const mic = !speaking && !thinkingNow && view?.mic ? controller?.read() : null;
+    micLevel += ((mic?.level ?? 0) - micLevel) * 0.5;
+    const target = speaking
+      ? Math.max(idle, audio.level)
+      : mic
+        ? Math.max(idle, 0.1 + 0.9 * micLevel)
+        : idle;
+    level += (target - level) * 0.44;
+    const accent = !speaking && view?.hearing ? ACCENT.emph : ACCENT[style];
+    color = mix(color, thinkingNow ? THINKING_COLOR : accent, 0.055);
     const bars = speaking
       ? audio.bars
-      : Array.from({ length: BAR_COUNT }, (_, i) => 0.4 + 0.3 * Math.sin(i * 1.7 + now / 600));
+      : (mic?.bars ??
+        Array.from({ length: BAR_COUNT }, (_, i) => 0.4 + 0.3 * Math.sin(i * 1.7 + now / 600)));
     waveform.draw(bars, level, color);
+    if (view) listen?.update(view, micLevel, thinkingNow, speaking);
   };
   requestAnimationFrame(frame);
   voice.connect();

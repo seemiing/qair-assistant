@@ -32,6 +32,9 @@ export class LiveVoice {
   private chain: Promise<void> = Promise.resolve();
   private source: EventSource | null = null;
   private readonly replies = new Map<string, ReplyEvent['sentences']>();
+  private readonly playing = new Set<AudioBufferSourceNode>();
+  /** Replies cut off by stop(): their sentences may still arrive, and are dropped. */
+  private readonly stopped = new Set<string>();
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -58,6 +61,22 @@ export class LiveVoice {
     this.source = source;
   }
 
+  /** Barge-in: stop the voice now and drop the rest of the replies that are known so far. */
+  stop(): void {
+    for (const id of this.replies.keys()) this.stopped.add(id);
+    for (const node of this.playing) {
+      node.onended = null;
+      try {
+        node.stop();
+      } catch {
+        // already finished
+      }
+    }
+    this.playing.clear();
+    this.pending = [];
+    this.busyUntil = 0;
+  }
+
   close(): void {
     this.source?.close();
   }
@@ -76,12 +95,16 @@ export class LiveVoice {
   }
 
   private async enqueue(event: SentenceEvent): Promise<void> {
+    if (this.stopped.has(event.replyId)) return;
     const response = await fetch(`${BRAIN_URL}${event.audio}`);
     if (!response.ok) throw new Error(`audio ${event.audio}: HTTP ${response.status}`);
     const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+    if (this.stopped.has(event.replyId)) return;
     const node = this.context.createBufferSource();
     node.buffer = buffer;
     node.connect(this.output);
+    this.playing.add(node);
+    node.onended = () => this.playing.delete(node);
     const now = this.context.currentTime;
     const gap = this.busyUntil > now ? SENTENCE_GAP_S : 0;
     const at = Math.max(now + 0.05, this.busyUntil + gap);

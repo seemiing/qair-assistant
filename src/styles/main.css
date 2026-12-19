@@ -257,3 +257,69 @@ body {
     0 0 28px rgba(0, 180, 255, 0.5),
     0 0 52px rgba(0, 150, 255, 0.28);
 }
+
+/* Listening indicator + voice debug log (voice input, see src/voice/) */
+#listen {
+  position: absolute;
+  left: 50%;
+  bottom: 6.6%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.9vw;
+  color: #2f6585;
+  font-size: 0.8vw;
+  letter-spacing: 0.3em;
+  white-space: nowrap;
+  transition: color 0.4s;
+}
+#listen[hidden],
+#voice-log[hidden] {
+  display: none;
+}
+.has-chat #listen {
+  bottom: 14.8%;
+}
+#listen .ring {
+  --lvl: 0;
+  width: 0.9vw;
+  height: 0.9vw;
+  min-width: 9px;
+  min-height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  box-shadow: 0 0 calc(4px + var(--lvl) * 22px) rgba(40, 170, 255, calc(0.15 + var(--lvl) * 0.75));
+  transform: scale(calc(1 + var(--lvl) * 0.7));
+  transition:
+    border-color 0.4s,
+    background 0.4s;
+}
+#listen[data-mode='awake'],
+#listen[data-mode='hearing'],
+#listen[data-mode='transcribing'] {
+  color: #7fd6ff;
+}
+#listen[data-mode='awake'] .ring,
+#listen[data-mode='hearing'] .ring {
+  background: currentColor;
+}
+#listen[data-mode='thinking'],
+#listen[data-mode='speaking'] {
+  color: #1f4a63;
+}
+#listen[data-mode='off'] {
+  color: #ffbe5c;
+}
+#voice-log {
+  position: absolute;
+  top: 9%;
+  left: 2%;
+  margin: 0;
+  color: #5fa6cc;
+  font:
+    11px/1.4 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  max-width: 46vw;
+  pointer-events: none;
+}

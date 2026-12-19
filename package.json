@@ -8,7 +8,9 @@
   },
   "scripts": {
     "audio:demo": "node scripts/make-demo-voice.mjs",
+    "predev": "node scripts/copy-voice-assets.mjs",
     "dev": "vite --host 127.0.0.1",
+    "prebuild": "node scripts/copy-voice-assets.mjs",
     "build": "tsc --noEmit && vite build",
     "serve": "node server/static-server.mjs",
     "typecheck": "tsc --noEmit",
@@ -33,6 +35,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.2"
+    "@fontsource/inter": "^5.3.2",
+    "@huggingface/transformers": "^4.3.2",
+    "@ricky0123/vad-web": "^0.0.31",
+    "onnxruntime-web": "^1.31.1"
   }
 }
