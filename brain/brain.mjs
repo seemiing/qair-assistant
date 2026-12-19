@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { splitSentences, styleOf, synthesize } from './speech.mjs';
 import { openDb, createRag, GUEST } from '../server/rag/access.mjs';
 import { buildContext } from './rag-context.mjs';
+import { warmUp, wakeReply } from './fast-llm.mjs';
 
 const home = os.homedir();
 const root = process.env.OPENSTAR_HOME ?? path.join(home, '.openstar');
@@ -77,7 +78,7 @@ function emit(event, data) {
 }
 /** Sentences to have ready before the voice starts (OPENSTAR_PREBUFFER, default 3). */
 const PREBUFFER = Math.max(1, Number(process.env.OPENSTAR_PREBUFFER ?? 3));
-function speak(text) {
+function speak(text, prepared) {
   const replyId = randomUUID();
   const sentences = splitSentences(text);
   // Show the first sentence at once; its voice follows once Edge TTS has produced it.
@@ -87,7 +88,9 @@ function speak(text) {
   });
   // Start every synthesis at once, announce them in order.
   const jobs = sentences.map((s) =>
-    synthesize(s).catch((e) => (console.error('tts failed:', e?.message ?? e), null)),
+    (prepared?.get(s) ?? synthesize(s)).catch(
+      (e) => (console.error('tts failed:', e?.message ?? e), null),
+    ),
   );
   (async () => {
     // Hold the voice until the first few sentences are synthesized, so playback does not stall
@@ -133,11 +136,29 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': hit.mp3.length });
     return void res.end(hit.mp3);
   }
+  // CORS preflight for the JSON POSTs the page makes straight to the brain (kiosk origin).
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'access-control-allow-methods': 'POST, GET',
+      'access-control-allow-headers': 'content-type',
+      'access-control-max-age': '600',
+    });
+    return res.end();
+  }
   const send = (code, body) => {
     res.writeHead(code, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };
   if (req.method === 'GET' && req.url === '/healthz') return send(ready ? 200 : 503, { ready });
+  // Wake word heard: answer with a plain LLM greeting (no agent loop). Not queued behind /chat.
+  // Greetings are generated and synthesized ahead of time, so the answer starts at once.
+  if (req.method === 'POST' && req.url === '/wake') {
+    const ready = wakePool.shift();
+    refillWakePool();
+    const reply = ready ?? (await wakeReply());
+    speak(reply.text, ready ? new Map([[reply.text, Promise.resolve(ready.mp3)]]) : undefined);
+    return send(200, { text: reply.text, ms: reply.ms, source: ready ? 'prepared' : reply.source });
+  }
   if (req.method === 'POST' && req.url === '/chat') {
     let raw = '';
     for await (const c of req) {
@@ -176,6 +197,36 @@ if (!fs.existsSync(identity)) {
     '# IDENTITY.md\n- Name: Openstar\n- Role: voice assistant on a home TV kiosk\n- Style: short, warm, plain spoken English; no markdown, no emoji\n',
   );
 }
+
+/** Greetings (text + mp3) made ahead of time by the fast model. */
+const WAKE_POOL_SIZE = 4;
+const wakePool = [];
+let refilling = false;
+async function refillWakePool() {
+  if (refilling) return;
+  refilling = true;
+  try {
+    for (let tries = 0; wakePool.length < WAKE_POOL_SIZE && tries < WAKE_POOL_SIZE * 2; tries++) {
+      const reply = await wakeReply();
+      if (reply.source !== 'llm' || wakePool.some((p) => p.text === reply.text)) continue;
+      const [sentence] = splitSentences(reply.text);
+      if (!sentence) continue;
+      wakePool.push({ ...reply, text: sentence, mp3: await synthesize(sentence) });
+    }
+  } catch (e) {
+    console.error('wake pool:', e?.message ?? e);
+  } finally {
+    refilling = false;
+  }
+}
+
+// Keep the fast model loaded, in parallel with the agent warm-up below.
+warmUp().then((ok) => {
+  console.log(
+    ok ? 'fast model loaded' : 'fast model not available (wake replies use fixed phrases)',
+  );
+  if (ok) void refillWakePool();
+});
 
 // Warm-up turn so the first real question is not slow.
 const w0 = Date.now();

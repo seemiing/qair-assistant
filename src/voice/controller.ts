@@ -13,6 +13,8 @@ export interface VoiceHost {
   stopSpeaking(): void;
   /** Sends the question to the brain; resolves when the brain has answered (voice follows). */
   ask(text: string): Promise<void>;
+  /** The wake phrase alone was heard: the brain answers with a quick plain-LLM greeting. */
+  wake?(): Promise<void>;
 }
 
 export interface VoiceView {
@@ -146,7 +148,9 @@ export class VoiceController {
     } else if (wake) {
       if (!wake.rest) {
         this.awakeUntil = now + ARMED_MS;
-        return this.log('wake', 'awake, waiting for the question');
+        this.log('wake', 'awake, waiting for the question');
+        void this.host.wake?.().catch((e) => this.log('error', `wake reply failed: ${String(e)}`));
+        return;
       }
       question = wake.rest;
       this.log('wake', 'with question');

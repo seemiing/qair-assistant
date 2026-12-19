@@ -125,6 +125,9 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
         context,
         speaking: () => voice.speaking(),
         stopSpeaking: () => voice.stop(),
+        wake: async () => {
+          await fetch(`${BRAIN_URL}/wake`, { method: 'POST' });
+        },
         ask: async (message) => {
           thinking = true;
           try {

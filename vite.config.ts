@@ -42,6 +42,6 @@ export default defineConfig({
   },
   server: {
     port: Number(process.env.OPENSTAR_DEV_PORT ?? 5173),
-    proxy: { '/events': BRAIN, '/audio': BRAIN, '/chat': BRAIN },
+    proxy: { '/events': BRAIN, '/audio': BRAIN, '/chat': BRAIN, '/wake': BRAIN },
   },
 });
