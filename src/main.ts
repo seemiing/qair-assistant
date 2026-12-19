@@ -5,7 +5,7 @@ import './styles/main.css';
 import { createAnalyser } from './audio/analyser.ts';
 import { FileSource } from './audio/file-source.ts';
 import { LiveVoice } from './audio/live-voice.ts';
-import { BAR_COUNT, BRAIN_URL, MAX_FPS, REPLAY_DELAY_MS } from './config.ts';
+import { BAR_COUNT, BRAIN_URL, MAX_FPS, REPLAY_DELAY_MS, SUBTITLE_HOLD_MS } from './config.ts';
 import { ACCENT, THINKING_COLOR, mix, type Rgb } from './render/theme.ts';
 import { createWaveform } from './render/waveform.ts';
 import demoScript from './script/demo-script.json';
@@ -134,7 +134,7 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
       element('status').textContent = next;
       document.body.classList.toggle('thinking', next === 'THINKING');
     }
-    if (!speaking && lastSpoke && now - lastSpoke > REPLAY_DELAY_MS) {
+    if (!speaking && lastSpoke && now - lastSpoke > SUBTITLE_HOLD_MS) {
       lastSpoke = 0;
       style = 'normal';
       prompter.fadeOut();
