@@ -10,6 +10,11 @@ interface SentenceEvent {
   audio: string;
 }
 
+interface ReplyEvent {
+  replyId: string;
+  sentences: { text: string; style: Style }[];
+}
+
 interface Pending {
   at: number; // AudioContext time when the sentence starts
   cue: SentenceCue;
@@ -26,6 +31,8 @@ export class LiveVoice {
   private busyUntil = 0;
   private chain: Promise<void> = Promise.resolve();
   private source: EventSource | null = null;
+  /** Called when a reply has arrived, before any of its audio: shows the first sentence early. */
+  onPreview: ((cue: { id: string; text: string; style: Style }) => void) | null = null;
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -38,6 +45,12 @@ export class LiveVoice {
 
   connect(): void {
     const source = new EventSource(`${BRAIN_URL}/events`);
+    source.addEventListener('reply', (event) => {
+      const data = JSON.parse((event as MessageEvent<string>).data) as ReplyEvent;
+      const first = data.sentences[0];
+      if (first)
+        this.onPreview?.({ id: `${data.replyId}-0`, text: first.text, style: first.style });
+    });
     source.addEventListener('sentence', (event) => {
       const data = JSON.parse((event as MessageEvent<string>).data) as SentenceEvent;
       // Decode in order so sentences never swap places.

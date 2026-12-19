@@ -78,6 +78,11 @@ function emit(event, data) {
 function speak(text) {
   const replyId = randomUUID();
   const sentences = splitSentences(text);
+  // Show the first sentence at once; its voice follows once Edge TTS has produced it.
+  emit('reply', {
+    replyId,
+    sentences: sentences.map((s) => ({ text: s, style: styleOf(s) })),
+  });
   // Start every synthesis at once, announce them in order.
   const jobs = sentences.map((s) =>
     synthesize(s).catch((e) => (console.error('tts failed:', e?.message ?? e), null)),

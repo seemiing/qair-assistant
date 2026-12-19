@@ -45,6 +45,8 @@ const config = {
     },
   },
   agents: { defaults: { model: `${provider}/${model}`, workspace: path.join(home, 'workspace') } },
+  // A voice kiosk has no use for these; fewer tools also means a shorter prompt.
+  tools: { deny: ['progress_card', 'openclaw', 'session_project', 'github_search', 'github_read'] },
   gateway: { mode: 'local', port: 19101, bind: 'loopback' },
   discovery: { mdns: { mode: 'off' } },
   update: { checkOnStart: false },

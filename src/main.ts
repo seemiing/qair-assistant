@@ -105,6 +105,14 @@ async function startLive(
   let color: Rgb = ACCENT.normal;
   let level = 0.1;
   let lastSpoke = 0;
+  let previewed = '';
+  voice.onPreview = (cue) => {
+    if (state === 'LISTENING') subtitles.clear();
+    previewed = cue.id;
+    style = cue.style;
+    subtitles.add({ id: cue.id, text: cue.text, style: cue.style, startMs: 0, durationMs: 0 });
+    lastSpoke = performance.now();
+  };
 
   let drawnAt = 0;
   const frame = (now: number) => {
@@ -112,8 +120,10 @@ async function startLive(
     if (now - drawnAt < 1000 / MAX_FPS - 4) return;
     drawnAt = now;
     for (const cue of voice.due()) {
-      if (state === 'LISTENING') subtitles.clear();
       style = cue.style;
+      // The first sentence is already on screen from the preview.
+      if (cue.id === previewed) continue;
+      if (state === 'LISTENING') subtitles.clear();
       subtitles.add(cue);
     }
     const speaking = voice.speaking();
