@@ -22,4 +22,4 @@ export const TRIM_LEVEL = 0.012;
 /** Silence kept at each end of a trimmed clip. */
 export const TRIM_KEEP_S = 0.04;
 /** Live mode: the subtitles stay this long after the voice has finished, then fade out. */
-export const SUBTITLE_HOLD_MS = 2000;
+export const SUBTITLE_HOLD_MS = 1500;
