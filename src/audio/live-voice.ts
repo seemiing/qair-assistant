@@ -46,19 +46,53 @@ export class LiveVoice {
   }
 
   connect(): void {
+    // Cloudflare quick tunnels (https pages) do not pass server-sent events: long-poll instead.
+    if (location.protocol === 'https:' && !BRAIN_URL) {
+      this.poll();
+      return;
+    }
     const source = new EventSource(`${BRAIN_URL}/events`);
-    source.addEventListener('reply', (event) => {
-      const data = JSON.parse((event as MessageEvent<string>).data) as ReplyEvent;
-      this.replies.set(data.replyId, data.sentences);
-      // Keep only the latest few replies.
-      for (const id of [...this.replies.keys()].slice(0, -5)) this.replies.delete(id);
-    });
-    source.addEventListener('sentence', (event) => {
-      const data = JSON.parse((event as MessageEvent<string>).data) as SentenceEvent;
-      // Decode in order so sentences never swap places.
-      this.chain = this.chain.then(() => this.enqueue(data)).catch(console.error);
-    });
+    source.addEventListener('reply', (event) => this.onReply((event as MessageEvent<string>).data));
+    source.addEventListener('sentence', (event) =>
+      this.onSentence((event as MessageEvent<string>).data),
+    );
     this.source = source;
+  }
+
+  private closed = false;
+
+  private async poll(): Promise<void> {
+    let after: number | null = null;
+    while (!this.closed) {
+      try {
+        const response = await fetch(`/poll${after === null ? '' : `?after=${after}`}`);
+        if (!response.ok) throw new Error(`poll ${response.status}`);
+        const body = (await response.json()) as {
+          last: number;
+          events: { id: number; event: string; data: string }[];
+        };
+        for (const e of body.events) {
+          if (e.event === 'reply') this.onReply(e.data);
+          else if (e.event === 'sentence') this.onSentence(e.data);
+        }
+        after = body.events.at(-1)?.id ?? body.last;
+      } catch {
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+  }
+
+  private onReply(raw: string): void {
+    const data = JSON.parse(raw) as ReplyEvent;
+    this.replies.set(data.replyId, data.sentences);
+    // Keep only the latest few replies.
+    for (const id of [...this.replies.keys()].slice(0, -5)) this.replies.delete(id);
+  }
+
+  private onSentence(raw: string): void {
+    const data = JSON.parse(raw) as SentenceEvent;
+    // Decode in order so sentences never swap places.
+    this.chain = this.chain.then(() => this.enqueue(data)).catch(console.error);
   }
 
   /** Barge-in: stop the voice now and drop the rest of the replies that are known so far. */
@@ -78,6 +112,7 @@ export class LiveVoice {
   }
 
   close(): void {
+    this.closed = true;
     this.source?.close();
   }
 

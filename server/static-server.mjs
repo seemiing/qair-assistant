@@ -39,6 +39,66 @@ function proxyToBrain(req, res, port) {
 }
 
 /**
+ * Long-poll relay of the brain's /events, for pages behind Cloudflare quick tunnels (they do not
+ * pass server-sent events). Keeps the last 50 events with increasing ids.
+ * @param {number} port brain port on 127.0.0.1
+ */
+function makeEventRelay(port) {
+  /** @type {{ id: number, event: string, data: string }[]} */
+  const events = [];
+  let last = 0;
+  /** @type {(() => void)[]} */
+  let waiters = [];
+  let started = false;
+  const connect = () => {
+    const upstream = httpRequest({ host: '127.0.0.1', port, path: '/events' }, (up) => {
+      let buf = '';
+      up.setEncoding('utf8');
+      up.on('data', (chunk) => {
+        buf += chunk;
+        let at;
+        while ((at = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, at);
+          buf = buf.slice(at + 2);
+          const event = /^event: (.+)$/m.exec(block)?.[1];
+          const data = /^data: (.*)$/m.exec(block)?.[1];
+          if (!event || data === undefined) continue;
+          events.push({ id: ++last, event, data });
+          if (events.length > 50) events.shift();
+          const wake = waiters;
+          waiters = [];
+          for (const w of wake) w();
+        }
+      });
+      up.on('close', () => setTimeout(connect, 1000));
+    });
+    upstream.on('error', () => setTimeout(connect, 2000));
+    upstream.end();
+  };
+  return (/** @type {import('node:http').IncomingMessage} */ req, /** @type {import('node:http').ServerResponse} */ res) => {
+    if (!started) {
+      started = true;
+      connect();
+    }
+    const raw = new URL(req.url ?? '/', 'http://localhost').searchParams.get('after');
+    const send = (/** @type {number} */ after) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ last, events: events.filter((e) => e.id > after) }));
+    };
+    if (raw === null) return send(last); // first call: just learn the current position
+    const after = Number(raw);
+    if (events.some((e) => e.id > after) || after > last) return send(after);
+    const timer = setTimeout(() => {
+      waiters = waiters.filter((w) => w !== wake);
+      send(after);
+    }, 20_000);
+    const wake = () => (clearTimeout(timer), send(after));
+    waiters.push(wake);
+    res.on('close', () => (clearTimeout(timer), (waiters = waiters.filter((w) => w !== wake))));
+  };
+}
+
+/**
  * Forwards a typed question to the brain. Only the `message` field is passed on (never `silent`
  * or anything else), and the brain always answers as a guest, so internal documents stay private.
  * @param {import('node:http').IncomingMessage} req
@@ -82,6 +142,23 @@ async function proxyChat(req, res, port) {
   );
   upstream.on('error', () => reply(502, { error: 'brain unavailable' }));
   upstream.end(payload);
+}
+
+/**
+ * Wake word heard on a remote page: the brain greets (no body, same-origin posts only).
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ * @param {number} port brain port on 127.0.0.1
+ */
+function proxyWake(req, res, port) {
+  const origin = req.headers.origin;
+  if (origin && new URL(origin).host !== req.headers.host) return void res.writeHead(403).end();
+  const upstream = httpRequest({ host: '127.0.0.1', port, path: '/wake', method: 'POST' }, (up) => {
+    res.writeHead(up.statusCode ?? 502, { 'content-type': 'application/json' });
+    up.pipe(res);
+  });
+  upstream.on('error', () => void (res.headersSent || res.writeHead(502).end()));
+  upstream.end();
 }
 
 /**
@@ -154,14 +231,18 @@ function makeGuard(password) {
 export function createStaticServer(dir, options = {}) {
   const root = resolve(dir);
   const guard = options.password ? makeGuard(options.password) : null;
+  const poll = options.brainPort ? makeEventRelay(options.brainPort) : null;
   return createServer(async (req, res) => {
     try {
       if (guard && !guard(req, res)) return;
       const only = (req.url ?? '/').split('?')[0] ?? '/';
+      if (poll && req.method === 'GET' && only === '/poll') return poll(req, res);
       if (options.brainPort && req.method === 'GET' && PROXIED.test(only))
         return proxyToBrain(req, res, options.brainPort);
       if (options.brainPort && options.chat && req.method === 'POST' && only === '/chat')
         return await proxyChat(req, res, options.brainPort);
+      if (options.brainPort && options.chat && req.method === 'POST' && only === '/wake')
+        return proxyWake(req, res, options.brainPort);
       if (req.method === 'POST' && only === '/capture') return await saveCapture(req, res);
       const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
       if (path === '/healthz') return void res.writeHead(200).end('ok');
