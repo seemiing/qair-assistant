@@ -10,6 +10,7 @@ import { splitSentences, styleOf, synthesize } from './speech.mjs';
 import { openDb, createRag, GUEST } from '../server/rag/access.mjs';
 import { buildContext } from './rag-context.mjs';
 import { warmUp, wakeReply } from './fast-llm.mjs';
+import { isNewSessionCommand, NEW_SESSION_REPLY } from './session-command.mjs';
 
 const home = os.homedir();
 const root = process.env.OPENSTAR_HOME ?? path.join(home, '.openstar');
@@ -18,7 +19,9 @@ process.env.OPENCLAW_CONFIG_PATH ??= path.join(root, 'openclaw.json');
 const lite = process.env.OPENSTAR_OPENCLAW_DIR ?? path.join(home, 'projects/openclaw');
 const port = Number(process.env.OPENSTAR_BRAIN_PORT ?? 8792);
 const workspace = path.join(root, 'workspace');
-const SESSION = 'openstar-main';
+// Current OpenClaw session. A "new session" command switches to a fresh id; the old transcript
+// stays on disk (nothing is deleted). After a brain restart it falls back to the default id.
+let SESSION = 'openstar-main';
 const STYLE =
   'You are Openstar, a voice assistant shown on a TV. Reply in short, plain spoken English sentences. No markdown, no lists, no emoji.';
 
@@ -174,6 +177,12 @@ const server = http.createServer(async (req, res) => {
       return send(400, { error: 'bad json' });
     }
     if (!message) return send(400, { error: 'empty message' });
+    if (isNewSessionCommand(message)) {
+      SESSION = `openstar-main-${Date.now()}`;
+      console.log(`new session: ${SESSION}`);
+      if (!body.silent) speak(NEW_SESSION_REPLY);
+      return send(200, { text: NEW_SESSION_REPLY, ms: 0, session: SESSION });
+    }
     try {
       const answer = await ask(message, rag ? buildContext(rag, GUEST, message) : '');
       if (answer.text && !body.silent) speak(answer.text);
