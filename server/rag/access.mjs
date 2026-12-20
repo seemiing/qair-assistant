@@ -75,7 +75,9 @@ export function createRag(db) {
 
   const ftsQuery = (q) => {
     const terms = String(q).match(/[\p{L}\p{N}]+/gu) ?? [];
-    return terms.map((t) => '"' + t + '"').join(' OR ');
+    // Speech-to-text often splits one name in two ("Soil Net" for SoilNet): also try adjacent words joined.
+    const joined = terms.slice(1).map((t, i) => terms[i] + t);
+    return [...new Set([...terms, ...joined])].map((t) => '"' + t + '"').join(' OR ');
   };
 
   return {

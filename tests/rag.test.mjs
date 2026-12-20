@@ -70,6 +70,23 @@ describe('tra cứu tài liệu theo quyền', () => {
   it('tìm không phân biệt dấu', () => {
     expect(rag.search(GUEST, 'huong nghien cuu').length).toBeGreaterThan(0);
   });
+  it('tìm được tên bị tách đôi do nhận giọng nói (Soil Net -> SoilNet)', () => {
+    expect(
+      rag.search(GUEST, 'tell me about Soil Net').some((r) => r.title.includes('SoilNet')),
+    ).toBe(true);
+    expect(rag.search(GUEST, 'what about soilnet').some((r) => r.title.includes('SoilNet'))).toBe(
+      true,
+    );
+  });
+  it('khách hỏi được cả 5 dự án', () => {
+    for (const n of ['AgriBot', 'StrawPick', 'SoilNet', 'LeafGuard', 'AquaSmart']) {
+      expect(
+        rag
+          .search(GUEST, `tell me about the ${n} project`)
+          .some((r) => r.title.includes(n) && r.visibility === 'public'),
+      ).toBe(true);
+    }
+  });
   it('không bị chèn cú pháp FTS', () => {
     expect(() => rag.search(GUEST, '"" OR * NEAR( x')).not.toThrow();
   });
