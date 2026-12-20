@@ -215,7 +215,7 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
   await Promise.race([context.resume(), new Promise((done) => setTimeout(done, 300))]);
   if (context.state === 'running') return;
   const notice = element('notice');
-  voice.onLog = createOpenclawLog(Boolean(BRAIN_URL));
+  voice.onLog = createOpenclawLog();
   notice.textContent = 'Click to enable sound';
   notice.hidden = false;
   addEventListener(
