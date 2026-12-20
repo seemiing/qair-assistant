@@ -31,6 +31,8 @@ export class LiveVoice {
   private busyUntil = 0;
   private chain: Promise<void> = Promise.resolve();
   private source: EventSource | null = null;
+  /** Called with each OpenClaw log line the brain sends (event "log"). */
+  onLog: ((entry: { t: number; kind: string; text: string }) => void) | null = null;
   private readonly replies = new Map<string, ReplyEvent['sentences']>();
   private readonly playing = new Set<AudioBufferSourceNode>();
   /** Replies cut off by stop(): their sentences may still arrive, and are dropped. */
@@ -56,7 +58,16 @@ export class LiveVoice {
     source.addEventListener('sentence', (event) =>
       this.onSentence((event as MessageEvent<string>).data),
     );
+    source.addEventListener('log', (event) => this.onLogRaw((event as MessageEvent<string>).data));
     this.source = source;
+  }
+
+  private onLogRaw(raw: string): void {
+    try {
+      this.onLog?.(JSON.parse(raw));
+    } catch {
+      // ignore a malformed log line
+    }
   }
 
   private closed = false;
@@ -74,6 +85,7 @@ export class LiveVoice {
         for (const e of body.events) {
           if (e.event === 'reply') this.onReply(e.data);
           else if (e.event === 'sentence') this.onSentence(e.data);
+          else if (e.event === 'log') this.onLogRaw(e.data);
         }
         after = body.events.at(-1)?.id ?? body.last;
       } catch {

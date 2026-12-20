@@ -12,6 +12,7 @@ import demoScript from './script/demo-script.json';
 import { Scheduler } from './script/scheduler.ts';
 import type { SentenceCue, Style, UiState } from './types.ts';
 import { createChat } from './ui/chat.ts';
+import { createOpenclawLog } from './ui/oclog.ts';
 import { startClock } from './ui/header.ts';
 import { createSubtitles } from './ui/subtitles.ts';
 import { createTeleprompter } from './ui/teleprompter.ts';
@@ -214,6 +215,7 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
   await Promise.race([context.resume(), new Promise((done) => setTimeout(done, 300))]);
   if (context.state === 'running') return;
   const notice = element('notice');
+  voice.onLog = createOpenclawLog(Boolean(BRAIN_URL));
   notice.textContent = 'Click to enable sound';
   notice.hidden = false;
   addEventListener(

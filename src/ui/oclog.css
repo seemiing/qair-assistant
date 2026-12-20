@@ -1,0 +1,65 @@
+#oclog {
+  position: absolute;
+  top: 9%;
+  right: 2%;
+  z-index: 5;
+  font:
+    12px/1.5 ui-monospace,
+    'SF Mono',
+    monospace;
+}
+#oclog .tab {
+  display: none;
+  margin-left: auto;
+  font:
+    500 11px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.25em;
+  color: #2f6585;
+  background: rgba(4, 12, 26, 0.5);
+  border: 1px solid #17304a;
+  border-radius: 6px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+#oclog[data-shown='0'] .tab {
+  display: block;
+}
+#oclog[data-shown='0'] .panel {
+  display: none;
+}
+#oclog .panel {
+  width: 400px;
+  max-width: 44vw;
+  padding: 12px 14px;
+  background: rgba(4, 12, 26, 0.72);
+  border: 1px solid #17304a;
+  border-radius: 10px;
+  backdrop-filter: blur(4px);
+}
+#oclog h3 {
+  margin: 0 0 8px;
+  display: flex;
+  justify-content: space-between;
+  font:
+    500 11px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.3em;
+  color: #5fa6cc;
+  cursor: pointer;
+}
+#oclog h3 span {
+  letter-spacing: 0.1em;
+  color: #2f6585;
+}
+#oclog pre {
+  margin: 0;
+  min-height: 1.5em;
+  color: #7fa9c4;
+  font-size: 11px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

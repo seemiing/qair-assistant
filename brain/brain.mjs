@@ -40,6 +40,7 @@ let queue = Promise.resolve();
 function ask(message, extra = '') {
   const run = queue.then(async () => {
     const t0 = Date.now();
+    elog('agent', 'run start');
     const r = await agentCommandFromIngress({
       message,
       agentId: 'main',
@@ -49,12 +50,16 @@ function ask(message, extra = '') {
       deliver: false,
       thinking: process.env.OPENSTAR_THINKING || 'off',
       extraSystemPrompt: extra ? `${STYLE}\n\n${extra}` : STYLE,
+    }).catch((e) => {
+      elog('error', `agent failed: ${e?.message ?? e}`);
+      throw e;
     });
     const text = (r?.payloads ?? [])
       .map((p) => p.text)
       .filter(Boolean)
       .join('\n')
       .trim();
+    elog('agent', `reply ${text.length} chars (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     return { text, ms: Date.now() - t0 };
   });
   queue = run.catch(() => {});
@@ -79,11 +84,16 @@ function emit(event, data) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const c of clients) c.write(msg);
 }
+/** One short line for the page's OpenClaw log panel (event "log"). */
+function elog(kind, text) {
+  emit('log', { t: Date.now(), kind, text: String(text).slice(0, 120) });
+}
 /** Sentences to have ready before the voice starts (OPENSTAR_PREBUFFER, default 3). */
 const PREBUFFER = Math.max(1, Number(process.env.OPENSTAR_PREBUFFER ?? 3));
 function speak(text, prepared) {
   const replyId = randomUUID();
   const sentences = splitSentences(text);
+  elog('tts', `${sentences.length} sentence${sentences.length === 1 ? '' : 's'}`);
   // Show the first sentence at once; its voice follows once Edge TTS has produced it.
   emit('reply', {
     replyId,
@@ -156,6 +166,7 @@ const server = http.createServer(async (req, res) => {
   // Wake word heard: answer with a plain LLM greeting (no agent loop). Not queued behind /chat.
   // Greetings are generated and synthesized ahead of time, so the answer starts at once.
   if (req.method === 'POST' && req.url === '/wake') {
+    elog('wake', 'wake word heard');
     const ready = wakePool.shift();
     refillWakePool();
     const reply = ready ?? (await wakeReply());
@@ -177,14 +188,22 @@ const server = http.createServer(async (req, res) => {
       return send(400, { error: 'bad json' });
     }
     if (!message) return send(400, { error: 'empty message' });
+    elog('ask', message);
     if (isNewSessionCommand(message)) {
+      elog('session', 'new session');
       SESSION = `openstar-main-${Date.now()}`;
       console.log(`new session: ${SESSION}`);
       if (!body.silent) speak(NEW_SESSION_REPLY);
       return send(200, { text: NEW_SESSION_REPLY, ms: 0, session: SESSION });
     }
     try {
-      const answer = await ask(message, rag ? buildContext(rag, GUEST, message) : '');
+      const context = rag ? buildContext(rag, GUEST, message) : '';
+      if (rag)
+        elog(
+          'rag',
+          context.startsWith('Knowledge base: no matching') ? 'no match' : 'context added',
+        );
+      const answer = await ask(message, context);
       if (answer.text && !body.silent) speak(answer.text);
       return send(200, answer);
     } catch (e) {
