@@ -22,5 +22,12 @@ cd "$repo"
 [ "${OPENSTAR_LLM:-}" = ollama ] && export OPENCLAW_CONFIG_PATH=$HOME/.openstar/openclaw-ollama.json
 lite=$(cd "$lite" && pwd)
 OPENSTAR_OPENCLAW_DIR=$lite start brain node brain/brain.mjs
+# Remote access: if ~/.openstar/ui-password exists, the UI also listens on the LAN IP (router forwards
+# 8791 there) and asks for that password. Brain and 9router stay on 127.0.0.1.
+pw=$HOME/.openstar/ui-password
+if [ -f "$pw" ]; then
+  export OPENSTAR_PASSWORD_FILE=$pw OPENSTAR_CHAT=1
+  export OPENSTAR_PUBLIC_HOST=${OPENSTAR_PUBLIC_HOST:-$(ipconfig getifaddr en0)}
+fi
 OPENSTAR_PORT=8791 start ui node server/static-server.mjs
 echo "UI: http://127.0.0.1:8791  (voice is on by default; ?voice=debug shows a log, ?voice=off disables it)"

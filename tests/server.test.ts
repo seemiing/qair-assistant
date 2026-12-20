@@ -68,3 +68,21 @@ test('forwards POST /chat only when chat is enabled, passing on just the message
   open.close();
   brain.close();
 });
+
+test('password gate: loopback open, other addresses need the password', async () => {
+  const { networkInterfaces } = await import('node:os');
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find((n) => n && n.family === 'IPv4' && !n.internal)?.address;
+  const guarded = createStaticServer(dir, { password: 'correct-horse-battery' });
+  await new Promise<void>((r) => guarded.listen(0, '0.0.0.0', r));
+  const { port } = guarded.address() as AddressInfo;
+  const auth = (p: string) => ({ headers: { authorization: 'Basic ' + btoa('u:' + p) } });
+  expect((await fetch(`http://127.0.0.1:${port}/healthz`)).status).toBe(200);
+  if (lan) {
+    expect((await fetch(`http://${lan}:${port}/healthz`)).status).toBe(401);
+    expect((await fetch(`http://${lan}:${port}/healthz`, auth('wrong'))).status).toBe(401);
+    expect((await fetch(`http://${lan}:${port}/healthz`, auth('correct-horse-battery'))).status).toBe(200);
+  }
+  guarded.close();
+});

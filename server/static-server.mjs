@@ -1,5 +1,7 @@
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { createReadStream, readFileSync } from 'node:fs';
+import { timingSafeEqual } from 'node:crypto';
+import { appendFile, mkdir, stat, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { createServer, request as httpRequest } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,19 +85,84 @@ async function proxyChat(req, res, port) {
 }
 
 /**
+ * Test aid: stores one utterance (wav body) and its transcript under ~/.openstar/captures.
+ * Same-origin posts only, 2 MB max, tag restricted to letters, digits, dash.
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ */
+async function saveCapture(req, res) {
+  const done = (/** @type {number} */ code) => void res.writeHead(code).end();
+  const origin = req.headers.origin;
+  if (origin && new URL(origin).host !== req.headers.host) return done(403);
+  const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
+  const tag = (query.get('tag') ?? '').replace(/[^\w-]/g, '').slice(0, 40) || 'x';
+  /** @type {Buffer[]} */
+  const parts = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 2_000_000) return done(413);
+    parts.push(chunk);
+  }
+  const dir = join(homedir(), '.openstar', 'captures');
+  await mkdir(dir, { recursive: true });
+  const name = `${tag}-${Date.now()}`;
+  await writeFile(join(dir, `${name}.wav`), Buffer.concat(parts));
+  const line = { file: `${name}.wav`, text: query.get('text') ?? '', ms: Number(query.get('ms')) };
+  await appendFile(join(dir, `${tag}.jsonl`), JSON.stringify(line) + '\n');
+  done(204);
+}
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/**
+ * Password gate for connections that do not arrive on loopback (HTTP Basic, any user name).
+ * Ten wrong tries from one address block it for 15 minutes.
+ * @param {string} password
+ */
+function makeGuard(password) {
+  const want = Buffer.from(password);
+  /** @type {Map<string, { n: number, until: number }>} */
+  const fails = new Map();
+  return (/** @type {import('node:http').IncomingMessage} */ req, /** @type {import('node:http').ServerResponse} */ res) => {
+    if (LOOPBACK.has(req.socket.localAddress ?? '')) return true;
+    const ip = req.socket.remoteAddress ?? '?';
+    const rec = fails.get(ip);
+    if (rec && rec.n >= 10 && Date.now() < rec.until) {
+      res.writeHead(429).end('too many attempts');
+      return false;
+    }
+    const m = /^Basic (.+)$/.exec(req.headers.authorization ?? '');
+    const given = Buffer.from(
+      Buffer.from(m?.[1] ?? '', 'base64').toString().split(':').slice(1).join(':'),
+    );
+    if (given.length === want.length && timingSafeEqual(given, want)) {
+      fails.delete(ip);
+      return true;
+    }
+    if (m) fails.set(ip, { n: (rec?.n ?? 0) + 1, until: Date.now() + 15 * 60_000 });
+    res.writeHead(401, { 'www-authenticate': 'Basic realm="Openstar", charset="UTF-8"' }).end('login required');
+    return false;
+  };
+}
+
+/**
  * @param {string} dir folder to serve
- * @param {{ brainPort?: number, chat?: boolean }} [options] brain port: forward /events and /audio
+ * @param {{ brainPort?: number, chat?: boolean, password?: string }} [options] brain port: forward /events and /audio
  *   to it; chat: also forward POST /chat (LAN page only, never the kiosk)
  */
 export function createStaticServer(dir, options = {}) {
   const root = resolve(dir);
+  const guard = options.password ? makeGuard(options.password) : null;
   return createServer(async (req, res) => {
     try {
+      if (guard && !guard(req, res)) return;
       const only = (req.url ?? '/').split('?')[0] ?? '/';
       if (options.brainPort && req.method === 'GET' && PROXIED.test(only))
         return proxyToBrain(req, res, options.brainPort);
       if (options.brainPort && options.chat && req.method === 'POST' && only === '/chat')
         return await proxyChat(req, res, options.brainPort);
+      if (req.method === 'POST' && only === '/capture') return await saveCapture(req, res);
       const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
       if (path === '/healthz') return void res.writeHead(200).end('ok');
       const file = join(root, path === '/' ? 'index.html' : path);
@@ -118,7 +185,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const brainPort = Number(process.env.OPENSTAR_BRAIN_PORT ?? 8792);
   // The typing box is only offered where OPENSTAR_CHAT=1 (the LAN page), not on the kiosk.
   const chat = process.env.OPENSTAR_CHAT === '1';
-  createStaticServer(dist, { brainPort, chat }).listen(port, host, () =>
-    console.log(`Openstar UI on http://${host}:${port}`),
-  );
+  // OPENSTAR_PASSWORD_FILE makes the page also reachable on one outside-facing address
+  // (OPENSTAR_PUBLIC_HOST, e.g. the LAN IP the router forwards to), always behind that password.
+  const pwFile = process.env.OPENSTAR_PASSWORD_FILE;
+  const password = pwFile ? readFileSync(pwFile, 'utf8').trim() : undefined;
+  if (pwFile && password && password.length < 12) throw new Error('password too short');
+  const server = createStaticServer(dist, { brainPort, chat, password });
+  server.listen(port, host, () => console.log(`Openstar UI on http://${host}:${port}`));
+  const pub = process.env.OPENSTAR_PUBLIC_HOST;
+  if (pub) {
+    if (!password) throw new Error('OPENSTAR_PUBLIC_HOST needs OPENSTAR_PASSWORD_FILE');
+    if (pub === '0.0.0.0' || pub === '::') throw new Error('OPENSTAR_PUBLIC_HOST must be one address');
+    createStaticServer(dist, { brainPort, chat, password }).listen(port, pub, () => console.log(`Openstar UI (password) on http://${pub}:${port}`));
+  }
 }
