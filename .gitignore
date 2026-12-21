@@ -6,3 +6,5 @@ node_modules/
 brain/spike/
 data/
 public/voice-assets/
+dist/voice-assets/
+dist/assets/*.wasm
