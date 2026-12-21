@@ -1,6 +1,6 @@
 import { BAR_COUNT } from '../config.ts';
 import { toBars } from '../audio/levels.ts';
-import { MIC_GAIN, MIC_HIGHPASS_HZ } from './config.ts';
+import { MIC_BROWSER_DSP, MIC_GAIN, MIC_HIGHPASS_HZ } from './config.ts';
 
 export interface Mic {
   /** The cleaned-up signal (high-pass + gain): feed this to the VAD. */
@@ -24,8 +24,8 @@ export async function openMic(context: AudioContext): Promise<Mic> {
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
-      echoCancellation: true,
-      noiseSuppression: true,
+      echoCancellation: MIC_BROWSER_DSP,
+      noiseSuppression: MIC_BROWSER_DSP,
       // Automatic gain would lift every quiet noise, which is what makes it too sensitive.
       autoGainControl: false,
       channelCount: 1,

@@ -4,11 +4,16 @@ import {
   BARGE_LEVEL,
   BARGE_LOUD_RATIO,
   FOLLOW_UP_MS,
+  LIVE_INTERVAL_MS,
+  LIVE_MIN_MS,
   MIN_UTTERANCE_MS,
+  CAPTURE_TAG,
 } from './config.ts';
+import { saveCapture } from './capture.ts';
 import { openMic, type Mic } from './mic.ts';
 import type { Stt } from './stt.ts';
 import { startVad } from './vad.ts';
+import { FrameBuffer, liveText } from './live.ts';
 import { isNoise, matchWake } from './wake.ts';
 
 /** The parts of the page the controller talks to. */
@@ -22,6 +27,11 @@ export interface VoiceHost {
   ask(text: string): Promise<void>;
   /** The wake phrase alone was heard: the brain answers with a quick plain-LLM greeting. */
   wake?(): Promise<void>;
+  /**
+   * Live transcript for the screen: 'partial' while speaking, 'final' once the utterance is
+   * complete and sent, 'clear' when there is nothing to show, 'notice' for a message (not heard).
+   */
+  live?(kind: 'partial' | 'final' | 'clear' | 'notice', text: string): void;
 }
 
 export interface VoiceView {
@@ -52,6 +62,11 @@ export class VoiceController {
   private asking = 0;
   private queue: Promise<void> = Promise.resolve();
   private error = '';
+  private readonly frames = new FrameBuffer();
+  private liveTimer = 0;
+  private liveBusy = false;
+  private utterance = 0;
+  private shownLive = false;
   bargeIn = true;
 
   private readonly host: VoiceHost;
@@ -70,6 +85,9 @@ export class VoiceController {
       this.mic = await openMic(this.host.context);
       this.log('mic', 'open');
       await startVad(this.host.context, this.mic.stream, {
+        onFrame: (frame) => this.frames.push(frame),
+        onRawSpeechStart: () => this.frames.start(),
+        onMisfire: () => this.frames.end(),
         onSpeechStart: () => this.speechStart(),
         onSpeechEnd: (audio) => this.speechEnd(audio),
       });
@@ -110,6 +128,7 @@ export class VoiceController {
   private speechStart(): void {
     this.hearing = true;
     this.log('speech', 'start');
+    this.startLive();
     if (this.bargeIn && this.host.speaking()) {
       // Only real, loud speech may cut the assistant off: sample the mic level for a moment.
       clearInterval(this.bargeTimer);
@@ -136,12 +155,16 @@ export class VoiceController {
   private speechEnd(audio: Float32Array): void {
     this.hearing = false;
     clearInterval(this.bargeTimer);
+    this.stopLive();
     const ms = (audio.length / 16000) * 1000;
     this.log('speech', `end ${Math.round(ms)} ms`);
-    if (ms < MIN_UTTERANCE_MS) return;
+    if (ms < MIN_UTTERANCE_MS) return this.clearLive();
     // The assistant is talking and this was not loud enough to interrupt it: most likely its own
     // voice coming back through the microphone.
-    if (this.host.speaking()) return this.log('ignored', 'while assistant speaks');
+    if (this.host.speaking()) {
+      this.clearLive();
+      return this.log('ignored', 'while assistant speaks');
+    }
     this.queue = this.queue
       .then(() => this.handle(audio))
       .catch((e) => this.log('error', String(e)));
@@ -154,10 +177,15 @@ export class VoiceController {
       const result = await this.stt.transcribe(audio);
       text = result.text;
       this.log('stt', `${result.ms} ms: "${text}"`);
+      if (CAPTURE_TAG) void saveCapture(CAPTURE_TAG, audio, text, result.ms);
     } finally {
       this.busy--;
     }
-    if (isNoise(text)) return;
+    if (isNoise(text)) {
+      if (this.awake()) this.host.live?.('notice', 'I did not catch that. Please try again.');
+      else this.clearLive();
+      return;
+    }
     const now = performance.now();
     const wake = matchWake(text);
     let question: string;
@@ -167,24 +195,68 @@ export class VoiceController {
       if (!wake.rest) {
         this.awakeUntil = now + ARMED_MS;
         this.log('wake', 'awake, waiting for the question');
+        this.clearLive();
         void this.host.wake?.().catch((e) => this.log('error', `wake reply failed: ${String(e)}`));
         return;
       }
       question = wake.rest;
       this.log('wake', 'with question');
     } else {
+      this.clearLive();
       return this.log('ignored', 'no wake phrase');
     }
-    if (!question) return;
+    if (!question) return this.clearLive();
     this.log('ask', question);
+    this.shownLive = true;
+    this.host.live?.('final', question);
     this.asking++;
     this.awakeUntil = now + 60000;
     try {
       await this.host.ask(question);
     } catch (e) {
       this.log('error', `ask failed: ${String(e)}`);
+      this.clearLive();
     } finally {
       this.asking--;
     }
+  }
+
+  /** Transcribe the audio so far every LIVE_INTERVAL_MS while the person is speaking. */
+  private startLive(): void {
+    if (!this.host.live) return;
+    clearInterval(this.liveTimer);
+    const id = ++this.utterance;
+    const startedAt = performance.now();
+    this.liveTimer = window.setInterval(() => {
+      if (id !== this.utterance || !this.frames.active) return;
+      if (this.host.speaking() || this.liveBusy) return;
+      if (performance.now() - startedAt < LIVE_MIN_MS) return;
+      this.liveBusy = true;
+      const audio = this.frames.snapshot();
+      this.stt
+        .transcribe(audio)
+        .then(({ text }) => {
+          // A newer utterance, or the final transcript, has taken over: drop this late result.
+          if (id !== this.utterance || !this.frames.active) return;
+          const shown = liveText(text, this.awake());
+          if (shown) {
+            this.shownLive = true;
+            this.host.live?.('partial', shown);
+          }
+        })
+        .catch((e) => this.log('error', `live stt: ${String(e)}`))
+        .finally(() => (this.liveBusy = false));
+    }, LIVE_INTERVAL_MS);
+  }
+
+  private stopLive(): void {
+    clearInterval(this.liveTimer);
+    this.frames.end();
+  }
+
+  private clearLive(): void {
+    if (!this.shownLive) return;
+    this.shownLive = false;
+    this.host.live?.('clear', '');
   }
 }

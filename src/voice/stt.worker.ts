@@ -1,13 +1,18 @@
 /// <reference lib="webworker" />
 import { env, pipeline } from '@huggingface/transformers';
-import { ASSET_BASE, STT_MODEL } from './config.ts';
+import { ASSET_BASE, STT_MODELS, type SttChoice } from './config.ts';
 
 env.allowLocalModels = false;
 // Self-hosted ONNX Runtime files (same version as transformers.js uses).
 const wasm = env.backends.onnx.wasm;
 if (wasm) wasm.wasmPaths = `${ASSET_BASE}/ort-stt/`;
 
-type Recognizer = (audio: Float32Array) => Promise<{ text: string } | { text: string }[]>;
+type Recognizer = (
+  audio: Float32Array,
+  options?: Record<string, unknown>,
+) => Promise<{ text: string } | { text: string }[]>;
+let english = false;
+let override: SttChoice | null = null;
 let recognizer: Promise<Recognizer> | null = null;
 
 async function hasWebGpu(): Promise<boolean> {
@@ -21,12 +26,18 @@ async function hasWebGpu(): Promise<boolean> {
 
 function load(): Promise<Recognizer> {
   recognizer ??= (async () => {
-    const create = (device: 'webgpu' | 'wasm') =>
-      pipeline('automatic-speech-recognition', STT_MODEL, {
+    const create = (device: 'webgpu' | 'wasm') => {
+      // Big model only on the GPU; the CPU build keeps the tiny one.
+      const choice = device === 'webgpu' && override === 'turbo' ? 'turbo' : 'tiny';
+      const model = STT_MODELS[choice];
+      english = model.english;
+      const dtype = device === 'wasm' ? 'q8' : choice === 'turbo' ? 'q4f16' : 'fp32';
+      return pipeline('automatic-speech-recognition', model.id, {
         device,
-        dtype: device === 'webgpu' ? 'fp32' : 'q8',
+        dtype,
         progress_callback: (p: unknown) => postMessage({ type: 'progress', p }),
       });
+    };
     let device: 'webgpu' | 'wasm' = (await hasWebGpu()) ? 'webgpu' : 'wasm';
     let asr;
     try {
@@ -42,13 +53,16 @@ function load(): Promise<Recognizer> {
   return recognizer;
 }
 
-self.onmessage = async (event: MessageEvent<{ id: number; audio?: Float32Array }>) => {
-  const { id, audio } = event.data;
+self.onmessage = async (
+  event: MessageEvent<{ id: number; audio?: Float32Array; choice?: SttChoice | null }>,
+) => {
+  const { id, audio, choice } = event.data;
+  if (choice) override = choice;
   try {
     const asr = await load();
     if (!audio) return; // warm-up only
     const started = performance.now();
-    const out = await asr(audio);
+    const out = await asr(audio, english ? { language: 'english', task: 'transcribe' } : {});
     const text = (Array.isArray(out) ? out[0]?.text : out.text) ?? '';
     postMessage({
       type: 'result',

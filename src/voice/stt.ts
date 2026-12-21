@@ -1,3 +1,5 @@
+import { STT_CHOICE } from './config.ts';
+
 /** Speech-to-text interface: today Whisper in a Web Worker, later maybe the server or a cloud API. */
 export interface Stt {
   /** Starts loading the model (first call downloads it, later calls use the browser cache). */
@@ -21,7 +23,7 @@ export function createWhisperStt(): Stt {
       if (this.status !== 'idle') return;
       (this as { status: Stt['status'] }).status = 'loading';
       this.onStatus?.('loading');
-      worker.postMessage({ id: 0 });
+      worker.postMessage({ id: 0, choice: STT_CHOICE });
     },
     transcribe(audio) {
       this.warmUp();

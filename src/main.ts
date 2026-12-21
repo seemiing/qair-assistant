@@ -127,6 +127,11 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
         context,
         speaking: () => voice.speaking(),
         stopSpeaking: () => voice.stop(),
+        live: (kind, text) => {
+          if (kind === 'clear') prompter.clearLive();
+          else if (kind === 'notice') prompter.notice(text);
+          else prompter.showLive(text, kind === 'final');
+        },
         wake: async () => {
           await fetch(`${BRAIN_URL}/wake`, { method: 'POST' });
         },
@@ -184,7 +189,7 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
     if (!speaking && lastSpoke && now - lastSpoke > SUBTITLE_HOLD_MS) {
       lastSpoke = 0;
       style = 'normal';
-      prompter.fadeOut();
+      if (!prompter.live) prompter.fadeOut();
     }
     prompter.tick(now);
     const audio = analyser.read();
@@ -210,12 +215,12 @@ async function startLive(context: AudioContext, waveform: ReturnType<typeof crea
     if (view) listen?.update(view, micLevel, thinkingNow, speaking);
   };
   requestAnimationFrame(frame);
+  voice.onLog = createOpenclawLog();
   voice.connect();
 
   await Promise.race([context.resume(), new Promise((done) => setTimeout(done, 300))]);
   if (context.state === 'running') return;
   const notice = element('notice');
-  voice.onLog = createOpenclawLog();
   notice.textContent = 'Click to enable sound';
   notice.hidden = false;
   addEventListener(

@@ -323,3 +323,44 @@ body {
   max-width: 46vw;
   pointer-events: none;
 }
+
+/* Live transcript of what the person is saying: same window as the reply, softer colour */
+#prompter .roll > div.me {
+  opacity: 1;
+  color: #8fb3cc;
+  font-weight: 300;
+  text-shadow: 0 0 12px rgba(0, 170, 255, 0.18);
+}
+#prompter .roll > div.me.done {
+  color: #bcdcee;
+}
+#prompter .roll > div.me .tail {
+  opacity: 0.55;
+}
+#prompter .roll > div.me .caret {
+  display: inline-block;
+  width: 0.08em;
+  height: 0.8em;
+  margin-left: 0.18em;
+  vertical-align: -0.1em;
+  border-radius: 2px;
+  background: #5fd0ff;
+  box-shadow: 0 0 10px #28aaff;
+  animation: caret 1s steps(2, start) infinite;
+}
+@keyframes caret {
+  to {
+    visibility: hidden;
+  }
+}
+#prompter .roll.swap {
+  animation: swap 0.4s ease-out;
+}
+@keyframes swap {
+  from {
+    opacity: 0;
+  }
+}
+#prompter .roll > div.alert {
+  opacity: 1;
+}

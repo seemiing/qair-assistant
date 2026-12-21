@@ -25,6 +25,8 @@ export function createTeleprompter(root: HTMLElement) {
   let pitch = 0;
   let lines: Line[] = [];
   let jumps: Jump[] = [];
+  let liveOn = false;
+  let noticeTimer = 0;
 
   /** Break the sentences into the lines the browser would wrap them into. */
   function layout(sentences: string[]): Line[] {
@@ -66,6 +68,13 @@ export function createTeleprompter(root: HTMLElement) {
     /** A sentence has started playing. The first one (`reply` given) lays out the whole reply. */
     onSentence(index: number, durationMs: number, now: number, reply?: string[]) {
       if (reply) {
+        if (liveOn) {
+          liveOn = false;
+          roll.classList.remove('swap');
+          void roll.offsetWidth;
+          roll.classList.add('swap');
+        }
+        window.clearTimeout(noticeTimer);
         lines = layout(reply);
         jumps = [];
         roll.replaceChildren(
@@ -97,6 +106,66 @@ export function createTeleprompter(root: HTMLElement) {
     },
     fadeOut() {
       root.classList.add('off');
+    },
+    /** True while the person's own words are on screen (not yet replaced by the reply). */
+    get live() {
+      return liveOn;
+    },
+    /**
+     * The person's words, shown in the same window as the reply. `partial` text still changes (its
+     * last two words are dimmed, with a caret); `final` is the sent question.
+     */
+    showLive(text: string, final: boolean) {
+      window.clearTimeout(noticeTimer);
+      liveOn = true;
+      root.classList.remove('off');
+      const sentences = [text];
+      lines = layout(sentences);
+      jumps = [];
+      roll.replaceChildren(
+        ...lines.map((line, n) => {
+          const el = document.createElement('div');
+          el.className = final ? 'me done' : 'me';
+          const last = n === lines.length - 1;
+          if (final || !last) el.textContent = line.text;
+          else {
+            const w = line.text.split(' ');
+            const keep = Math.max(0, w.length - 2);
+            el.append(w.slice(0, keep).join(' ') + (keep ? ' ' : ''));
+            const tail = document.createElement('span');
+            tail.className = 'tail';
+            tail.textContent = w.slice(keep).join(' ');
+            const caret = document.createElement('i');
+            caret.className = 'caret';
+            el.append(tail, caret);
+          }
+          return el;
+        }),
+      );
+      pitch = roll.firstElementChild?.getBoundingClientRect().height || pitch;
+      show(Math.max(0, lines.length - 1));
+      for (const el of roll.children) el.classList.remove('cur');
+    },
+    /** Remove the person's words (nothing to answer). */
+    clearLive() {
+      if (!liveOn) return;
+      liveOn = false;
+      window.clearTimeout(noticeTimer);
+      root.classList.add('off');
+    },
+    /** A short message in alert colour, e.g. when nothing could be understood. */
+    notice(text: string, holdMs = 3500) {
+      liveOn = false;
+      window.clearTimeout(noticeTimer);
+      root.classList.remove('off');
+      roll.replaceChildren(
+        Object.assign(document.createElement('div'), { className: 'alert', textContent: text }),
+      );
+      pitch = roll.firstElementChild?.getBoundingClientRect().height || pitch;
+      lines = [];
+      show(0);
+      for (const el of roll.children) el.classList.remove('cur');
+      noticeTimer = window.setTimeout(() => root.classList.add('off'), holdMs);
     },
   };
 }
