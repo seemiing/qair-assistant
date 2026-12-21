@@ -1,8 +1,8 @@
 # Openstar
 
 Màn hình waveform phát sáng + phụ đề, chạy toàn màn hình trên máy Linux không có desktop.
-Giai đoạn hiện tại (M2): gõ câu hỏi ở terminal, OpenClaw lite trả lời, giọng Edge TTS đọc từng câu,
-phụ đề và waveform chạy theo trên màn hình.
+Bản beta 0.1: nói "Wake Up Marvin" rồi hỏi bằng giọng (mic trong trình duyệt), OpenClaw lite trả lời,
+giọng Edge TTS đọc từng câu, phụ đề và waveform chạy theo. Mô tả kỹ thuật đầy đủ: [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
 ## Cài một lệnh
 
@@ -48,6 +48,7 @@ npm install && npm run build && npm run serve
 ```
 
 Web chỉ nghe ở `127.0.0.1:8790`. Kiểm tra: `npm run typecheck`, `npm run lint`, `npm test`.
+Giọng nói vào (wake word, STT) cần các file wasm/model không commit, nên chỉ có sau khi tự build.
 `dist/` được commit để máy đích không phải build: **sau khi sửa code, chạy `npm run build`
 và commit cả `dist/`.**
 
