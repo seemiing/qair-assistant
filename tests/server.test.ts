@@ -82,7 +82,9 @@ test('password gate: loopback open, other addresses need the password', async ()
   if (lan) {
     expect((await fetch(`http://${lan}:${port}/healthz`)).status).toBe(401);
     expect((await fetch(`http://${lan}:${port}/healthz`, auth('wrong'))).status).toBe(401);
-    expect((await fetch(`http://${lan}:${port}/healthz`, auth('correct-horse-battery'))).status).toBe(200);
+    expect(
+      (await fetch(`http://${lan}:${port}/healthz`, auth('correct-horse-battery'))).status,
+    ).toBe(200);
   }
   guarded.close();
 });

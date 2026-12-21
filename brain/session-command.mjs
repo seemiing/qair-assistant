@@ -19,7 +19,7 @@ const PHRASES = new Set([
   'reset',
 ]);
 
-/** True when `message` is only a request to begin a fresh conversation. */
+/** True when `message` is only a request to begin a fresh conversation. @param {unknown} message */
 export function isNewSessionCommand(message) {
   const text = String(message ?? '')
     .toLowerCase()

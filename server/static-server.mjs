@@ -75,7 +75,10 @@ function makeEventRelay(port) {
     upstream.on('error', () => setTimeout(connect, 2000));
     upstream.end();
   };
-  return (/** @type {import('node:http').IncomingMessage} */ req, /** @type {import('node:http').ServerResponse} */ res) => {
+  return (
+    /** @type {import('node:http').IncomingMessage} */ req,
+    /** @type {import('node:http').ServerResponse} */ res,
+  ) => {
     if (!started) {
       started = true;
       connect();
@@ -201,7 +204,10 @@ function makeGuard(password) {
   const want = Buffer.from(password);
   /** @type {Map<string, { n: number, until: number }>} */
   const fails = new Map();
-  return (/** @type {import('node:http').IncomingMessage} */ req, /** @type {import('node:http').ServerResponse} */ res) => {
+  return (
+    /** @type {import('node:http').IncomingMessage} */ req,
+    /** @type {import('node:http').ServerResponse} */ res,
+  ) => {
     if (LOOPBACK.has(req.socket.localAddress ?? '')) return true;
     const ip = req.socket.remoteAddress ?? '?';
     const rec = fails.get(ip);
@@ -211,14 +217,20 @@ function makeGuard(password) {
     }
     const m = /^Basic (.+)$/.exec(req.headers.authorization ?? '');
     const given = Buffer.from(
-      Buffer.from(m?.[1] ?? '', 'base64').toString().split(':').slice(1).join(':'),
+      Buffer.from(m?.[1] ?? '', 'base64')
+        .toString()
+        .split(':')
+        .slice(1)
+        .join(':'),
     );
     if (given.length === want.length && timingSafeEqual(given, want)) {
       fails.delete(ip);
       return true;
     }
     if (m) fails.set(ip, { n: (rec?.n ?? 0) + 1, until: Date.now() + 15 * 60_000 });
-    res.writeHead(401, { 'www-authenticate': 'Basic realm="Openstar", charset="UTF-8"' }).end('login required');
+    res
+      .writeHead(401, { 'www-authenticate': 'Basic realm="Openstar", charset="UTF-8"' })
+      .end('login required');
     return false;
   };
 }
@@ -276,7 +288,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pub = process.env.OPENSTAR_PUBLIC_HOST;
   if (pub) {
     if (!password) throw new Error('OPENSTAR_PUBLIC_HOST needs OPENSTAR_PASSWORD_FILE');
-    if (pub === '0.0.0.0' || pub === '::') throw new Error('OPENSTAR_PUBLIC_HOST must be one address');
-    createStaticServer(dist, { brainPort, chat, password }).listen(port, pub, () => console.log(`Openstar UI (password) on http://${pub}:${port}`));
+    if (pub === '0.0.0.0' || pub === '::')
+      throw new Error('OPENSTAR_PUBLIC_HOST must be one address');
+    createStaticServer(dist, { brainPort, chat, password }).listen(port, pub, () =>
+      console.log(`Openstar UI (password) on http://${pub}:${port}`),
+    );
   }
 }
